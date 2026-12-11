@@ -44,6 +44,11 @@ export function App() {
 // ================= 帮助 =================
 
 const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+// iPhone Safari 不支持 Fullscreen API，按钮无意义直接隐藏（iPad 支持则保留）
+const FS_SUPPORTED = !!(
+  document.documentElement.requestFullscreen ||
+  (document.documentElement as unknown as { webkitRequestFullscreen?: unknown }).webkitRequestFullscreen
+);
 
 /** 右下角/菜单悬浮的“?”按钮，点开规则弹窗 */
 function HelpButton({ className }: { className?: string }) {
@@ -549,7 +554,7 @@ function GameHud({ s }: { s: AppState }) {
         className="absolute right-3 bottom-3 flex items-center gap-2"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
       >
-        {IS_TOUCH && <FullscreenButton />}
+        {IS_TOUCH && FS_SUPPORTED && <FullscreenButton />}
         <HelpButton />
       </div>
 

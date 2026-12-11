@@ -378,8 +378,9 @@ function updateOrientationHint() {
   if (isTouch && shouldHint && portrait && !hintDismissed) {
     if (!landscapeHint) {
       landscapeHint = document.createElement('div');
+      // pointer-events-auto：结算等 Radix 模态弹窗打开时 body 会被禁用指针事件，这里必须显式恢复
       landscapeHint.className =
-        'ui-block fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm';
+        'ui-block pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm';
       landscapeHint.innerHTML = `
         <div class="w-[min(340px,88vw)] rounded-3xl border border-white/10 bg-slate-900/90 p-8 text-center shadow-2xl shadow-black/60">
           <div class="mb-4 animate-bounce text-6xl">📱</div>
