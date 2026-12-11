@@ -35,6 +35,12 @@ export const RESPAWN = 3;
 /** 重生保护（秒） */
 export const PROTECT = 2.5;
 
+/** 草丛隐身距离：目标贴近此距离内时草丛不再遮蔽视线（防贴脸仍隐形） */
+export const GRASS_SIGHT = 3;
+
+/** 暴露窗口（秒）：草丛中移动或开火后，此时长内会被看见 */
+export const GRASS_REVEAL = 0.8;
+
 /** 权威物理频率 */
 export const TICK = 20;
 export const TICK_MS = 1000 / TICK;

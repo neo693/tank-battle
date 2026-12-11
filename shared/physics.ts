@@ -1,5 +1,5 @@
 // 2D（X-Z 平面）移动、碰撞与射线检测。纯 TS，前后端共用。
-import { CELL, GRID, HALF } from './constants';
+import { CELL, GRID, HALF, GRASS_REVEAL } from './constants';
 import { TILE } from './mapData';
 
 export function tileIndex(c: number, r: number): number {
@@ -76,7 +76,39 @@ export function moveTank(
   return { x: nx, z: nz };
 }
 
-/** 步进射线：返回是否被砖/钢阻挡（水与草不挡炮弹与视线） */
+/** 两点连线是否被草丛遮蔽（草挡视线不挡炮弹）：线段采样，任一采样格为草即视为遮蔽 */
+export function grassCovered(
+  tiles: Uint8Array,
+  ax: number, az: number,
+  bx: number, bz: number
+): boolean {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.001) return false;
+  const steps = Math.ceil(len / 0.5);
+  for (let i = 1; i < steps; i++) {
+    const px = ax + (dx * i) / steps;
+    const pz = az + (dz * i) / steps;
+    const [c, r] = worldToCell(px, pz);
+    if (c < 0 || r < 0 || c >= GRID || r >= GRID) continue;
+    if (tiles[r * GRID + c] === TILE.GRASS) return true;
+  }
+  return false;
+}
+
+/** 草丛隐身判定：视线被草遮蔽且目标静止（窗口内未移动、未开火）才完全隐身 */
+export function grassConcealed(
+  tiles: Uint8Array,
+  fx: number, fz: number,
+  tx: number, tz: number,
+  time: number, lastMoveAt: number, lastFireAt: number
+): boolean {
+  if (time - lastMoveAt < GRASS_REVEAL || time - lastFireAt < GRASS_REVEAL) return false;
+  return grassCovered(tiles, fx, fz, tx, tz);
+}
+
+/** 步进射线：返回是否被砖/钢阻挡（水不挡炮弹与视线；草丛遮蔽另见 grassCovered） */
 export function rayBlocked(
   tiles: Uint8Array,
   x: number,

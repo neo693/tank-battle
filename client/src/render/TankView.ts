@@ -112,9 +112,10 @@ export class TankView {
     this.recoil = 0.22;
   }
 
-  update(t: RenderTank, dt: number, time: number) {
-    this.group.visible = t.alive;
-    if (!t.alive) {
+  /** vis：full 正常 / ghost 草丛中移动开火的虚影 / stealth 草丛静止完全隐身 */
+  update(t: RenderTank, dt: number, time: number, vis: 'full' | 'ghost' | 'stealth' = 'full') {
+    this.group.visible = t.alive && vis !== 'stealth';
+    if (!t.alive || vis === 'stealth') {
       this.shield.visible = false;
       return;
     }
@@ -163,6 +164,17 @@ export class TankView {
     } else {
       this.hullMat.opacity = 1;
       this.hullMat.transparent = false;
+    }
+
+    // 草丛虚影：草中移动/开火暴露时半透明显示（能隐约看见，不致丢失目标）
+    if (vis === 'ghost') {
+      this.hullMat.transparent = true;
+      this.hullMat.opacity = 0.22;
+      this.turretMat.transparent = true;
+      this.turretMat.opacity = 0.22;
+    } else {
+      this.turretMat.transparent = false;
+      this.turretMat.opacity = 1;
     }
   }
 

@@ -186,6 +186,6 @@ export const store = new Store();
 /** 小地图数据：游戏层每帧写入，Minimap 组件低频读取绘制（不经过 React 状态） */
 export const minimapData = {
   tiles: null as Uint8Array | null,
-  tanks: [] as Array<{ x: number; z: number; team: number; isSelf: boolean; alive: boolean }>,
+  tanks: [] as Array<{ x: number; z: number; team: number; isSelf: boolean; alive: boolean; stealth?: boolean }>,
   pickups: [] as Array<{ x: number; z: number }>,
 };

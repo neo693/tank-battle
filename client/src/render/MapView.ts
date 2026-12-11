@@ -58,6 +58,7 @@ export class MapView {
   private dummy = new THREE.Object3D();
   private decoGroup = new THREE.Group();
   private waterMesh: THREE.InstancedMesh | null = null;
+  private grassBase: THREE.InstancedMesh | null = null;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -111,14 +112,37 @@ export class MapView {
     }
   }
 
-  /** 草丛：每格 7 根锥形体草叶，顶点着色器风动摆动 */
+  /** 草丛：深绿底板 + 每格 10 根加粗草叶，顶点着色器风动摆动 */
   private buildGrass(tiles: number[], cellCount: number) {
     if (cellCount <= 0) return;
-    const BLADES = 7;
-    const geo = new THREE.ConeGeometry(0.09, 1.1, 4);
-    geo.translate(0, 0.55, 0); // 底面对齐 y=0，便于按高度加权摆动
+    // 草地底板：让草丛区域在远视/俯视下有一眼可辨的色块
+    const base = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.96, 0.12, 1.96),
+      new THREE.MeshLambertMaterial({ color: 0x2e7d3a }),
+      cellCount
+    );
+    let bn = 0;
+    for (let r = 0; r < 20; r++) {
+      for (let c = 0; c < 20; c++) {
+        if (tiles[r * 20 + c] !== TILE.GRASS) continue;
+        const [x, z] = cellToWorld(c, r);
+        this.dummy.position.set(x, 0.06, z);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(1, 1, 1);
+        this.dummy.updateMatrix();
+        base.setMatrixAt(bn++, this.dummy.matrix);
+      }
+    }
+    base.count = bn;
+    base.instanceMatrix.needsUpdate = true;
+    this.grassBase = base;
+    this.scene.add(base);
+
+    const BLADES = 10;
+    const geo = new THREE.ConeGeometry(0.14, 1.35, 4);
+    geo.translate(0, 0.675, 0); // 底面对齐 y=0，便于按高度加权摆动
     const mat = new THREE.MeshLambertMaterial({
-      color: 0x3fae4a, transparent: true, opacity: 0.92, side: THREE.DoubleSide,
+      color: 0x53c95f, transparent: true, opacity: 0.95, side: THREE.DoubleSide,
     });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = windUniform;
@@ -142,9 +166,9 @@ export class MapView {
         const [cx, cz] = cellToWorld(c, r);
         for (let i = 0; i < BLADES; i++) {
           this.dummy.position.set(
-            cx + (Math.random() - 0.5) * 1.6,
-            0,
-            cz + (Math.random() - 0.5) * 1.6
+            cx + (Math.random() - 0.5) * 1.5,
+            0.1,
+            cz + (Math.random() - 0.5) * 1.5
           );
           this.dummy.rotation.y = Math.random() * Math.PI;
           this.dummy.scale.set(1, 0.7 + Math.random() * 0.6, 1);
@@ -255,6 +279,13 @@ export class MapView {
       im.dispose(); // 释放 InstancedMesh 自身的 instanceMatrix GPU 缓冲（geometry.dispose 不覆盖）
       im.geometry.dispose();
       (im.material as THREE.Material).dispose();
+    }
+    if (this.grassBase) {
+      this.scene.remove(this.grassBase);
+      this.grassBase.dispose();
+      this.grassBase.geometry.dispose();
+      (this.grassBase.material as THREE.Material).dispose();
+      this.grassBase = null;
     }
     this.meshes = {};
     this.cellInstance.clear();

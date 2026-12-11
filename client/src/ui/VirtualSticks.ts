@@ -17,6 +17,9 @@ export class VirtualSticks {
   private pointers = new Map<number, 'left' | 'right'>();
   private bases: Record<'left' | 'right', HTMLDivElement>;
   private knobs: Record<'left' | 'right', HTMLDivElement>;
+  /** 待命摇杆提示：触屏模式开局显示，首次触摸对应侧后消失 */
+  private idle: Record<'left' | 'right', HTMLDivElement>;
+  private idleConsumed: Record<'left' | 'right', boolean> = { left: false, right: false };
   private origin: Record<'left' | 'right', { x: number; y: number }> = {
     left: { x: 0, y: 0 },
     right: { x: 0, y: 0 },
@@ -34,6 +37,12 @@ export class VirtualSticks {
     this.knobs = { left: this.bases.left.firstElementChild as HTMLDivElement, right: this.bases.right.firstElementChild as HTMLDivElement };
     this.el.appendChild(this.bases.left);
     this.el.appendChild(this.bases.right);
+    this.idle = {
+      left: this.makeIdle('left', '拖动移动'),
+      right: this.makeIdle('right', '瞄准 · 推到底开火'),
+    };
+    this.el.appendChild(this.idle.left);
+    this.el.appendChild(this.idle.right);
     this.setVisible(false);
 
     window.addEventListener('pointerdown', this.onDown, { passive: false });
@@ -44,6 +53,9 @@ export class VirtualSticks {
 
   setVisible(v: boolean) {
     this.el.classList.toggle('hidden', !v);
+    for (const side of ['left', 'right'] as const) {
+      this.idle[side].classList.toggle('hidden', !v || this.idleConsumed[side]);
+    }
     if (!v) {
       this.bases.left.classList.add('hidden');
       this.bases.right.classList.add('hidden');
@@ -51,6 +63,30 @@ export class VirtualSticks {
       this.left = { active: false, x: 0, y: 0, mag: 0 };
       this.right = { active: false, x: 0, y: 0, mag: 0 };
     }
+  }
+
+  /** 固定的待命摇杆圈：告诉玩家屏幕两侧可以拖动 */
+  private makeIdle(side: 'left' | 'right', label: string): HTMLDivElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'absolute hidden flex flex-col items-center gap-1.5 animate-pulse';
+    wrap.style.bottom = '4.5rem';
+    if (side === 'left') wrap.style.left = '1.25rem';
+    else wrap.style.right = '1.25rem';
+    const ring = document.createElement('div');
+    ring.className = 'relative rounded-full border-2 border-white/25 bg-white/10';
+    ring.style.width = `${this.RADIUS * 2}px`;
+    ring.style.height = `${this.RADIUS * 2}px`;
+    const knob = document.createElement('div');
+    knob.className =
+      'absolute top-1/2 left-1/2 -mt-6 -ml-6 h-12 w-12 rounded-full border border-white/30 bg-white/25';
+    ring.appendChild(knob);
+    const text = document.createElement('div');
+    text.className =
+      'whitespace-nowrap rounded-full bg-slate-950/55 px-2 py-0.5 text-[10px] text-white/85';
+    text.textContent = label;
+    wrap.appendChild(ring);
+    wrap.appendChild(text);
+    return wrap;
   }
 
   private makeStick(): HTMLDivElement {
@@ -81,6 +117,10 @@ export class VirtualSticks {
     const st = this[side];
     st.active = true;
     this.placeStick(side, e.clientX, e.clientY);
+    if (!this.idleConsumed[side]) {
+      this.idleConsumed[side] = true;
+      this.idle[side].classList.add('hidden');
+    }
     e.preventDefault();
   };
 

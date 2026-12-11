@@ -18,7 +18,9 @@ import { App } from './ui/App';
 import { store, minimapData } from './ui/store';
 import type { RenderState } from './core/types';
 import type { GameEvent } from '../../shared/protocol';
-import { SCORE_LIMIT } from '../../shared/constants';
+import { SCORE_LIMIT, GRASS_SIGHT, GRASS_REVEAL } from '../../shared/constants';
+import { TILE } from '../../shared/mapData';
+import { grassCovered } from '../../shared/physics';
 
 const app = document.getElementById('app')!;
 const scene = new SceneManager(app);
@@ -40,6 +42,9 @@ const tankViews = new Map<string, TankView>();
 const selfRing = makeSelfRing(scene.scene);
 const aimRing = makeAimRing(scene.scene);
 const knownBullets = new Set<number>();
+// 草丛隐身：客户端侧追踪敌方坦克的移动轨迹与开火时刻（RenderBullet 无 owner，用出膛位置归属）
+const lastFireClient = new Map<string, number>();
+const tankTrail = new Map<string, Array<{ t: number; x: number; z: number }>>();
 let curRs: RenderState | null = null;
 let lastCountdown = 0;
 let lastHudPush = 0;
@@ -92,6 +97,7 @@ function startLocal(cfg: LocalConfig) {
   currentTiles = engine.gs.tiles;
   clearViews();
   input.setTouchMode(isTouch);
+  showTouchHint();
   store.set({
     screen: 'game',
     mode: 'local',
@@ -131,6 +137,7 @@ function startOnline(roomId: string) {
       input.setTouchMode(false);
     } else {
       input.setTouchMode(isTouch);
+      showTouchHint();
     }
   };
   net.onEvents = (ev) => handleEvents(ev);
@@ -141,6 +148,7 @@ function leaveToMenu() {
   engine = null;
   clearViews();
   input.setTouchMode(false);
+  hideTouchHint();
   sound.stopResultMusic();
   store.set({ screen: 'menu', status: '' });
 }
@@ -188,6 +196,15 @@ function handleNewBullets(rs: RenderState) {
   for (const b of rs.bullets) {
     if (!knownBullets.has(b.id)) {
       knownBullets.add(b.id);
+      // 开火归属：炮弹出膛点在炮口（距车体约 1 单位），就近归主
+      let owner: string | null = null;
+      let od = 1.8;
+      for (const t of rs.tanks) {
+        if (!t.alive) continue;
+        const d = Math.hypot(b.x - t.x, b.z - t.z);
+        if (d < od) { od = d; owner = t.id; }
+      }
+      if (owner) lastFireClient.set(owner, performance.now() / 1000);
       const fx = Math.sin(b.dir);
       const fz = -Math.cos(b.dir);
       effects.muzzle(b.x - fx * 0.6, b.z - fz * 0.6, b.dir);
@@ -208,8 +225,26 @@ const lastPos = new Map<string, { x: number; z: number }>();
 
 function syncViews(rs: RenderState, time: number, dt: number) {
   const seen = new Set<string>();
+  const visMap = new Map<string, 'full' | 'ghost' | 'stealth'>();
+  const self = rs.tanks.find((t) => t.isSelf);
   for (const t of rs.tanks) {
     seen.add(t.id);
+    // 草丛隐身：草遮蔽 + 贴脸例外；静止完全隐身，移动/开火 0.8s 内显示虚影（与机器人视野规则一致）
+    let vis: 'full' | 'ghost' | 'stealth' = 'full';
+    if (!t.isSelf && t.alive && self?.alive && currentTiles !== null &&
+        Math.hypot(t.x - self.x, t.z - self.z) > GRASS_SIGHT &&
+        grassCovered(currentTiles, self.x, self.z, t.x, t.z)) {
+      // 移动轨迹：0.8s 前位置对比，位移超阈值即视为在动
+      let trail = tankTrail.get(t.id);
+      if (!trail) { trail = []; tankTrail.set(t.id, trail); }
+      trail.push({ t: time, x: t.x, z: t.z });
+      while (trail.length > 1 && time - trail[0].t > GRASS_REVEAL + 0.2) trail.shift();
+      const old = trail[0];
+      const moving = Math.hypot(t.x - old.x, t.z - old.z) > 0.1;
+      const fired = time - (lastFireClient.get(t.id) ?? -99) < GRASS_REVEAL;
+      vis = moving || fired ? 'ghost' : 'stealth';
+    }
+    visMap.set(t.id, vis);
     // 履带印：移动超过阈值时留下渐隐印记
     const prev = lastPos.get(t.id);
     if (prev && t.alive && Math.hypot(t.x - prev.x, t.z - prev.z) > 0.45) {
@@ -224,7 +259,7 @@ function syncViews(rs: RenderState, time: number, dt: number) {
       scene.scene.add(v.group);
       tankViews.set(t.id, v);
     }
-    v.update(t, dt, time);
+    v.update(t, dt, time, vis);
     if (t.isSelf) {
       selfRing.visible = true;
       selfRing.position.set(t.x, 0.03, t.z);
@@ -237,6 +272,8 @@ function syncViews(rs: RenderState, time: number, dt: number) {
       v.dispose();
       tankViews.delete(id);
       lastPos.delete(id);
+      tankTrail.delete(id);
+      lastFireClient.delete(id);
     }
   }
   mapView.syncPickups(rs.pickups, time);
@@ -246,7 +283,10 @@ function syncViews(rs: RenderState, time: number, dt: number) {
 
   // 小地图数据（每帧写入，Minimap 组件 120ms 读取）
   if (currentTiles) minimapData.tiles = currentTiles;
-  minimapData.tanks = rs.tanks.map((t) => ({ x: t.x, z: t.z, team: t.team, isSelf: t.isSelf, alive: t.alive }));
+  minimapData.tanks = rs.tanks.map((t) => ({
+    x: t.x, z: t.z, team: t.team, isSelf: t.isSelf, alive: t.alive,
+    stealth: visMap.get(t.id) === 'stealth',
+  }));
   minimapData.pickups = rs.pickups.map((p) => ({ x: p.x, z: p.z }));
 }
 
@@ -285,21 +325,66 @@ function makeSelfRing(parent: THREE.Scene) {
 // ---------------- 竖屏提示 ----------------
 
 let landscapeHint: HTMLDivElement | null = null;
+let hintDismissed = false; // 点“继续竖屏”后不再弹，转回横屏后重置
 
 function updateOrientationHint() {
   const portrait = window.innerHeight > window.innerWidth;
-  if (isTouch && mode !== 'menu' && portrait) {
+  if (isTouch && mode !== 'menu' && portrait && !hintDismissed) {
     if (!landscapeHint) {
       landscapeHint = document.createElement('div');
       landscapeHint.className =
-        'fixed top-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/10 bg-slate-950/70 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md';
-      landscapeHint.textContent = '🔄 建议横屏游玩';
+        'ui-block fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm';
+      landscapeHint.innerHTML = `
+        <div class="w-[min(340px,88vw)] rounded-3xl border border-white/10 bg-slate-900/90 p-8 text-center shadow-2xl shadow-black/60">
+          <div class="mb-4 animate-bounce text-6xl">📱</div>
+          <h2 class="mb-2 text-2xl font-black text-white">建议横屏游玩</h2>
+          <p class="mb-6 text-sm leading-relaxed text-slate-300">把手机旋转 90°，获得完整战场视野和左右双摇杆操作</p>
+          <button id="tb-portrait-continue" class="w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-slate-200 transition-colors active:bg-white/15">继续竖屏游玩</button>
+        </div>`;
+      landscapeHint.querySelector('#tb-portrait-continue')!.addEventListener('click', () => {
+        hintDismissed = true;
+        hideOrientationHint();
+      });
       document.body.appendChild(landscapeHint);
     }
-  } else if (landscapeHint) {
-    landscapeHint.remove();
-    landscapeHint = null;
+  } else {
+    if (landscapeHint) hideOrientationHint();
+    if (!portrait) hintDismissed = false;
   }
+}
+
+function hideOrientationHint() {
+  landscapeHint?.remove();
+  landscapeHint = null;
+}
+
+// ---------------- 触屏操作引导 ----------------
+
+// 每个会话显示一次：首次进局提示摇杆操作，避免重复打扰
+let touchHintEl: HTMLDivElement | null = null;
+let touchHintTimer = 0;
+
+function showTouchHint() {
+  if (!isTouch || touchHintEl || sessionStorage.getItem('tb-touch-hint')) return;
+  sessionStorage.setItem('tb-touch-hint', '1');
+  const el = document.createElement('div');
+  el.className =
+    'fixed top-[20%] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-2xl border border-white/10 bg-slate-950/75 px-5 py-3 text-slate-100 backdrop-blur-md transition-opacity duration-500';
+  el.innerHTML =
+    '<div class="text-center text-sm font-semibold">🕹️ 左半屏拖动移动 · 右半屏拖动瞄准</div>' +
+    '<div class="mt-1 text-center text-xs text-slate-300">推到底连射，或推一部分松手发射单炮</div>';
+  document.body.appendChild(el);
+  touchHintEl = el;
+  touchHintTimer = window.setTimeout(() => {
+    el.style.opacity = '0';
+    window.setTimeout(() => hideTouchHint(), 600);
+  }, 4500);
+}
+
+function hideTouchHint() {
+  window.clearTimeout(touchHintTimer);
+  touchHintEl?.remove();
+  touchHintEl = null;
 }
 
 // ---------------- HUD 数据推送（10Hz 节流） ----------------

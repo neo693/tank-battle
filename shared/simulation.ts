@@ -32,6 +32,7 @@ export interface Tank {
   speedUntil: number;
   rapidUntil: number;
   lmX: number; lmZ: number; // 最近移动方向（供 AI 提前量）
+  lastMoveAt: number; lastFireAt: number; // 草丛隐身：最近移动/开火时刻
   lastIn: Input; // 机器人降频决策间的保持输入
   brain?: BotBrain;
 }
@@ -79,7 +80,7 @@ export function addPlayer(gs: GameState, id: string, name: string, team: number)
     x, z, hull: 0, turret: 0,
     hp: MAX_HP, alive: true,
     respawnAt: 0, protectUntil: gs.time + PROTECT,
-    fireCd: 0, score: 0, deaths: 0,
+    fireCd: 0, score: 0, deaths: 0, lastMoveAt: 0, lastFireAt: 0,
     speedUntil: 0, rapidUntil: 0, lmX: 0, lmZ: 0, lastIn: { ...EMPTY_INPUT },
   };
   gs.tanks.set(id, tank);
@@ -149,6 +150,7 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
     if (mag > 1) { mx /= mag; mz /= mag; }
     if (mag > 0.01) {
       t.lmX = mx; t.lmZ = mz;
+      t.lastMoveAt = gs.time;
       const desired = angleTo(mx, mz);
       t.hull = rotateToward(t.hull, desired, HULL_ROT * dt);
       const speed = TANK_SPEED * (gs.time < t.speedUntil ? 1.5 : 1);
@@ -161,6 +163,7 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
     if (inp.f && t.fireCd <= 0) {
       const cd = FIRE_CD * (gs.time < t.rapidUntil ? 0.5 : 1);
       t.fireCd = cd;
+      t.lastFireAt = gs.time;
       gs.bullets.push({
         id: gs.nextBulletId++,
         x: t.x + Math.sin(t.turret) * 1.0,

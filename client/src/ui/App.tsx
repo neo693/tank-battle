@@ -2,7 +2,7 @@
 import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import {
   Joystick, Plus, LogIn, Copy, Check, Crown, Bot, LogOut,
-  Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw,
+  Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw, CircleHelp,
 } from 'lucide-react';
 
 import { store, minimapData, type AppState } from './store';
@@ -40,6 +40,87 @@ export function App() {
   );
 }
 
+// ================= 帮助 =================
+
+const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+/** 右下角/菜单悬浮的“?”按钮，点开规则弹窗 */
+function HelpButton({ className }: { className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        aria-label="帮助"
+        onClick={() => setOpen(true)}
+        className={`ui-block pointer-events-auto cursor-pointer rounded-full border border-white/15 bg-background/70 p-2 text-muted-foreground shadow-lg shadow-black/30 backdrop-blur-md transition-colors hover:bg-accent hover:text-foreground ${className ?? ''}`}
+      >
+        <CircleHelp className="size-5" />
+      </button>
+      <HelpDialog open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+/** 游戏规则弹窗：操作 / 战斗规则 / 道具 / 地形 */
+function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="ui-block max-h-[86vh] overflow-y-auto sm:max-w-md short:max-h-[92vh] short:p-4">
+        <DialogHeader>
+          <DialogTitle>📖 怎么玩</DialogTitle>
+          <DialogDescription className="sr-only">操作、战斗规则与道具说明</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          <section>
+            <h3 className="mb-1.5 font-semibold text-foreground">🎮 操作</h3>
+            {IS_TOUCH ? (
+              <ul className="space-y-1 text-muted-foreground">
+                <li>左半屏拖动 → 移动</li>
+                <li>右半屏拖动 → 瞄准</li>
+                <li>右摇杆<span className="text-foreground">推到最边缘连射</span>，推一部分松手也能<span className="text-foreground">发射单炮</span></li>
+                <li>建议横屏游玩</li>
+              </ul>
+            ) : (
+              <ul className="space-y-1 text-muted-foreground">
+                <li><span className="text-foreground">WASD / 方向键</span> 移动</li>
+                <li><span className="text-foreground">鼠标</span> 瞄准，<span className="text-foreground">左键 / 空格</span> 开火</li>
+              </ul>
+            )}
+          </section>
+          <section>
+            <h3 className="mb-1.5 font-semibold text-foreground">⚔️ 战斗规则</h3>
+            <ul className="space-y-1 text-muted-foreground">
+              <li>血量 100，一炮 34 伤害 —— <span className="text-foreground">三炮击毁</span>一辆坦克</li>
+              <li>击毁对手 <span className="text-foreground">+1 分</span>，率先达到 15 分获胜（联机限时 5 分钟，到时按分结算）</li>
+              <li>被击毁后 3 秒重生，附带短暂无敌保护</li>
+              <li>混战：人人自危各自上分；团队：红蓝两队<span className="text-foreground">比团队总分</span>，队友不会掉血也不会掉分</li>
+            </ul>
+          </section>
+          <section>
+            <h3 className="mb-1.5 font-semibold text-foreground">🎁 道具</h3>
+            <ul className="space-y-1 text-muted-foreground">
+              <li><span className="text-emerald-400">●</span> 维修：回复 50 血量</li>
+              <li><span className="text-sky-400">●</span> 护盾：5 秒无敌</li>
+              <li><span className="text-amber-300">●</span> 加速：移速 ×1.5，持续 6 秒</li>
+              <li><span className="text-pink-400">●</span> 连发：射速 ×2，持续 6 秒</li>
+              <li>每 10 秒刷新一个，场上最多同时存在 3 个</li>
+            </ul>
+          </section>
+          <section>
+            <h3 className="mb-1.5 font-semibold text-foreground">🗺️ 地形</h3>
+            <ul className="space-y-1 text-muted-foreground">
+              <li>🧱 砖墙：可被击碎，用来开路或拆掩体</li>
+              <li>⬜ 钢板：打不烂，可靠它挡子弹</li>
+              <li>💧 水域：坦克过不去，但炮弹能飞越</li>
+              <li>🌿 草丛：静止时完全隐身，移动或开火会暴露行踪</li>
+            </ul>
+          </section>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ================= 主菜单 =================
 
 function MenuScreen({ s }: { s: AppState }) {
@@ -52,6 +133,9 @@ function MenuScreen({ s }: { s: AppState }) {
 
   return (
     <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
+      <div className="absolute top-3 right-3 z-10 short:top-2 short:right-2">
+        <HelpButton />
+      </div>
       <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl short:w-[min(760px,97vw)] short:p-4 short:grid short:grid-cols-2 short:gap-5 short:items-start">
         {/* 左列：标题 + 本地对战 */}
         <div>
@@ -317,7 +401,7 @@ function Minimap() {
         g.fill();
       }
       for (const t of minimapData.tanks) {
-        if (!t.alive) continue;
+        if (!t.alive || t.stealth) continue; // 草丛静止隐身的敌人不上小地图
         g.fillStyle = t.isSelf ? '#7CFC00' : t.team === 0 ? '#4a90d9' : '#d9534a';
         g.beginPath();
         g.arc(toMap(t.x), toMap(t.z), t.isSelf ? 3.5 : 2.5, 0, Math.PI * 2);
@@ -430,6 +514,11 @@ function GameHud({ s }: { s: AppState }) {
       <div className="absolute bottom-4 left-4 flex items-center gap-2">
         <Heart className="size-5 fill-rose-500 text-rose-500 drop-shadow" />
         <Progress value={Math.max(0, s.selfHp)} indicatorClassName={hpColor} className="w-40 border border-white/15 bg-black/50" />
+      </div>
+
+      {/* 右下：帮助 */}
+      <div className="absolute right-3 bottom-3">
+        <HelpButton />
       </div>
 
       {/* 倒计时 */}

@@ -2,10 +2,10 @@
 // 机器人只输出与真人一致的 Input，由 shared/simulation 统一结算。
 import type { GameState, Tank } from './simulation';
 import type { DiffKey, Input } from './protocol';
-import { GRID, TANK_SPEED, BULLET_SPEED } from './constants';
+import { GRID, TANK_SPEED, BULLET_SPEED, GRASS_SIGHT } from './constants';
 import { TILE } from './mapData';
 import {
-  angleTo, worldToCell, cellToWorld, rayBlocked, isSolidForTank,
+  angleTo, worldToCell, cellToWorld, rayBlocked, isSolidForTank, grassConcealed,
 } from './physics';
 
 export interface BotBrain {
@@ -126,6 +126,8 @@ export function botThink(gs: GameState, tank: Tank, brain: BotBrain): Input {
     if (!t.alive || t.id === tank.id) continue;
     if (gs.cfg.mode === 'team' && t.team === tank.team) continue;
     const d = Math.hypot(t.x - tank.x, t.z - tank.z);
+    // 草丛隐身：被草遮蔽且目标静止（贴脸例外；移动/开火会暴露）
+    if (d > GRASS_SIGHT && grassConcealed(gs.tiles, tank.x, tank.z, t.x, t.z, gs.time, t.lastMoveAt, t.lastFireAt)) continue;
     if (d < best) { best = d; target = t; }
   }
 
