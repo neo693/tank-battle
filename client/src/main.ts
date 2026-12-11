@@ -365,9 +365,17 @@ function makeSelfRing(parent: THREE.Scene) {
 let landscapeHint: HTMLDivElement | null = null;
 let hintDismissed = false; // 点“继续竖屏”后不再弹，转回横屏后重置
 
+/** 是否以 PWA 独立模式运行（iOS 无法程序强制横屏，菜单阶段就提醒转屏） */
+function isStandalonePWA(): boolean {
+  return matchMedia('(display-mode: standalone)').matches ||
+    (navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+
 function updateOrientationHint() {
   const portrait = window.innerHeight > window.innerWidth;
-  if (isTouch && mode !== 'menu' && portrait && !hintDismissed) {
+  // 普通浏览器：进局后提醒；PWA 独立模式：菜单阶段就提醒（开局前转好屏）
+  const shouldHint = mode !== 'menu' || isStandalonePWA();
+  if (isTouch && shouldHint && portrait && !hintDismissed) {
     if (!landscapeHint) {
       landscapeHint = document.createElement('div');
       landscapeHint.className =
