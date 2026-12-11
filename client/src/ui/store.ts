@@ -12,6 +12,12 @@ export interface ScoreRow {
   bot: boolean;
 }
 
+export interface KillFeedItem {
+  id: number;
+  text: string;
+  t: number; // 创建时间戳 ms
+}
+
 export interface AppState {
   screen: Screen;
   mode: 'local' | 'online';
@@ -28,6 +34,8 @@ export interface AppState {
   countdown: number;
   ping: number;
   selfHp: number;
+  selfAlive: boolean;
+  feed: KillFeedItem[];
   winner: string;
 }
 
@@ -60,6 +68,8 @@ class Store {
     countdown: 0,
     ping: 0,
     selfHp: 100,
+    selfAlive: true,
+    feed: [],
     winner: '',
   };
   private listeners = new Set<Listener>();
@@ -90,6 +100,18 @@ class Store {
   setName(name: string) {
     localStorage.setItem('tb-name', name);
     this.set({ name });
+  }
+
+  private feedSeq = 0;
+
+  /** 击杀横幅：保留最近 4 条，4 秒后自动消失 */
+  addKill(text: string) {
+    const now = Date.now();
+    const feed = [
+      ...this.state.feed.filter((f) => now - f.t < 4000),
+      { id: ++this.feedSeq, text, t: now },
+    ].slice(-4);
+    this.set({ feed });
   }
 
   // ---------------- 大厅 WebSocket ----------------
@@ -139,7 +161,9 @@ class Store {
     const doCreate = () => {
       this.pendingCreate = 'ffa';
       this.set({ status: '正在创建房间…' });
-      this.lobbyWs!.send(JSON.stringify({ t: 'create', name: this.state.name || '玩家', mode: 'ffa' }));
+      // 若页面接入了 Turnstile 部件，将 token 一并上行供服务端校验
+      const cf = (window as unknown as { turnstileToken?: string }).turnstileToken;
+      this.lobbyWs!.send(JSON.stringify({ t: 'create', name: this.state.name || '玩家', mode: 'ffa', cf }));
     };
     if (this.lobbyWs?.readyState === 1) doCreate();
     else this.connectLobby(doCreate);
@@ -158,3 +182,10 @@ class Store {
 }
 
 export const store = new Store();
+
+/** 小地图数据：游戏层每帧写入，Minimap 组件低频读取绘制（不经过 React 状态） */
+export const minimapData = {
+  tiles: null as Uint8Array | null,
+  tanks: [] as Array<{ x: number; z: number; team: number; isSelf: boolean; alive: boolean }>,
+  pickups: [] as Array<{ x: number; z: number }>,
+};

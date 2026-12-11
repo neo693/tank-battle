@@ -15,7 +15,7 @@ import { Effects } from './render/Effects';
 import { BulletView } from './render/BulletView';
 import { Environment } from './render/Environment';
 import { App } from './ui/App';
-import { store } from './ui/store';
+import { store, minimapData } from './ui/store';
 import type { RenderState } from './core/types';
 import type { GameEvent } from '../../shared/protocol';
 import { SCORE_LIMIT } from '../../shared/constants';
@@ -44,6 +44,8 @@ let curRs: RenderState | null = null;
 let lastCountdown = 0;
 let lastHudPush = 0;
 let lastLocalCfg: LocalConfig | null = null;
+let hitstop = 0; // 击杀顿帧计时
+let currentTiles: Uint8Array | null = null;
 
 // ---------------- React UI 挂载与动作绑定 ----------------
 
@@ -87,6 +89,7 @@ function startLocal(cfg: LocalConfig) {
   lastLocalCfg = cfg;
   engine = new LocalEngine(cfg);
   mapView.build(Array.from(engine.gs.tiles));
+  currentTiles = engine.gs.tiles;
   clearViews();
   input.setTouchMode(isTouch);
   store.set({
@@ -110,7 +113,10 @@ function startOnline(roomId: string) {
   net.connect(roomId, name);
   net.onStatus = (text) => store.set({ status: text });
   net.onRoom = (msg) => {
-    if (msg.tiles.length) mapView.build(msg.tiles);
+    if (msg.tiles.length) {
+      mapView.build(msg.tiles);
+      currentTiles = new Uint8Array(msg.tiles);
+    }
     store.set({
       screen: msg.phase === 'waiting' ? 'waiting' : 'game',
       mode: 'online',
@@ -158,7 +164,13 @@ function handleEvents(events: GameEvent[]) {
       scene.addShake(0.15);
     } else if (ev[0] === 'k') {
       const v = tankAt(ev[1]);
+      const killer = tankAt(ev[2]);
       if (v) effects.explosion(v.x, v.z);
+      if (killer && v && killer.id !== v.id) {
+        store.addKill(`${killer.name} 击毁${v.isSelf ? '了你' : `了 ${v.name}`}`);
+      }
+      if (v?.isSelf) scene.punch(3);
+      hitstop = 0.14; // 击杀顿帧：短暂慢镜头
       sound.explode();
       scene.addShake(0.5);
     } else if (ev[0] === 'h') {
@@ -180,6 +192,9 @@ function handleNewBullets(rs: RenderState) {
       const fz = -Math.cos(b.dir);
       effects.muzzle(b.x - fx * 0.6, b.z - fz * 0.6, b.dir);
       sound.shoot();
+      // 自己开火：镜头微拉近冲击感
+      const self = curRs?.tanks.find((t) => t.isSelf);
+      if (self && Math.hypot(b.x - self.x, b.z - self.z) < 2.5) scene.punch(1.6);
     }
   }
   if (knownBullets.size > 400) knownBullets.clear();
@@ -228,6 +243,11 @@ function syncViews(rs: RenderState, time: number, dt: number) {
   mapView.animate(time);
   bulletView.update(rs.bullets, time);
   handleNewBullets(rs);
+
+  // 小地图数据（每帧写入，Minimap 组件 120ms 读取）
+  if (currentTiles) minimapData.tiles = currentTiles;
+  minimapData.tanks = rs.tanks.map((t) => ({ x: t.x, z: t.z, team: t.team, isSelf: t.isSelf, alive: t.alive }));
+  minimapData.pickups = rs.pickups.map((p) => ({ x: p.x, z: p.z }));
 }
 
 function clearViews() {
@@ -299,6 +319,8 @@ function pushHud(rs: RenderState | null, now: number) {
     patch.ping = net.pingMs;
     patch.countdown = net.countdown;
   }
+  const self = rs?.tanks.find((t) => t.isSelf);
+  if (self) patch.selfAlive = self.alive;
   store.set(patch);
 }
 
@@ -319,7 +341,9 @@ function frame(nowMs: number) {
     if (!localEnded) {
       const me = engine.toRenderState().tanks.find((t) => t.isSelf);
       if (me && me.alive) input.setSelf(me.x, me.z);
-      engine.step(dt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
+      // 顿帧：击杀后短暂慢镜头
+      const simDt = hitstop > 0 ? dt * 0.15 : dt;
+      engine.step(simDt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
       // 事件即时消费并清空，防止结算后每帧重复播放
       if (engine.lastEvents.length) {
         handleEvents(engine.lastEvents);
@@ -355,7 +379,8 @@ function frame(nowMs: number) {
   aimRing.visible = showAim;
   if (showAim && input.aimPoint) aimRing.position.set(input.aimPoint.x, 0.06, input.aimPoint.z);
 
-  effects.update(dt);
+  hitstop = Math.max(0, hitstop - dt);
+  effects.update(hitstop > 0 ? dt * 0.3 : dt);
   environment.update(dt);
   updateOrientationHint();
   syncResultMusic();

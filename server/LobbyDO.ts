@@ -38,7 +38,22 @@ export class LobbyDO {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+  private async verifyTurnstile(token: string | undefined, secret: string): Promise<boolean> {
+    if (!token) return false;
+    try {
+      const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ secret, response: token }),
+      });
+      const data = (await res.json()) as { success: boolean };
+      return data.success === true;
+    } catch {
+      return false;
+    }
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
     let msg: LobbyMsg;
     try {
       msg = JSON.parse(String(message));
@@ -48,6 +63,15 @@ export class LobbyDO {
     if (msg.t === 'list') {
       this.send(ws, { t: 'rooms', rooms: this.list() });
     } else if (msg.t === 'create') {
+      // 可选人机验证：配置 TURNSTILE_SECRET 后，cf token 必填且必须验证通过
+      const secret = this.env.TURNSTILE_SECRET;
+      if (secret) {
+        const ok = await this.verifyTurnstile((msg as { cf?: string }).cf, secret);
+        if (!ok) {
+          this.send(ws, { t: 'err', msg: '人机验证失败，请重试' });
+          return;
+        }
+      }
       const roomId = makeRoomCode();
       this.rooms.set(roomId, {
         id: roomId, n: 0, mode: msg.mode, phase: 'waiting', ts: Date.now(),

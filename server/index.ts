@@ -6,6 +6,8 @@ export interface Env {
   LOBBY: DurableObjectNamespace;
   ROOM: DurableObjectNamespace;
   ASSETS: Fetcher;
+  /** 可选：Cloudflare Turnstile Secret，配置后建房需验证人机 */
+  TURNSTILE_SECRET?: string;
 }
 
 export default {

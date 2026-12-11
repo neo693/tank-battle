@@ -1,11 +1,11 @@
 // React UI 层：主菜单 / 等待室 / 游戏 HUD（shadcn/ui 组件）
-import { useEffect, useSyncExternalStore, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import {
   Joystick, Plus, LogIn, Copy, Check, Crown, Bot, LogOut,
   Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw,
 } from 'lucide-react';
 
-import { store, type AppState } from './store';
+import { store, minimapData, type AppState } from './store';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
@@ -30,7 +30,12 @@ export function App() {
     <div className="pointer-events-none fixed inset-0 z-30">
       {s.screen === 'menu' && <MenuScreen s={s} />}
       {s.screen === 'waiting' && <WaitingScreen s={s} />}
-      {s.screen === 'game' && <GameHud s={s} />}
+      {s.screen === 'game' && (
+        <>
+          <GameHud s={s} />
+          <KillFeed s={s} />
+        </>
+      )}
     </div>
   );
 }
@@ -254,6 +259,90 @@ function WaitingScreen({ s }: { s: AppState }) {
   );
 }
 
+/** 击杀横幅：左上角滚动提示，4 秒自动消失 */
+function KillFeed({ s }: { s: AppState }) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const iv = setInterval(() => force((n) => n + 1), 500);
+    return () => clearInterval(iv);
+  }, []);
+  const now = Date.now();
+  const items = s.feed.filter((f) => now - f.t < 4000);
+  if (items.length === 0) return null;
+  return (
+    <div className="absolute top-3 left-3 space-y-1.5">
+      {items.map((f) => (
+        <div
+          key={f.id}
+          className="rounded-lg border border-white/10 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md"
+          style={{ opacity: Math.max(0.25, 1 - (now - f.t) / 4000) }}
+        >
+          💥 {f.text}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 小地图：120px 俯视缩略图（地形 + 全员位置 + 道具） */
+function Minimap() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const g = cv.getContext('2d')!;
+    const S = 128;
+    const scale = S / 40; // 地图 40 单位
+    const toMap = (v: number) => (v + 20) * scale;
+    const draw = () => {
+      g.clearRect(0, 0, S, S);
+      g.fillStyle = 'rgba(10,14,24,0.85)';
+      g.fillRect(0, 0, S, S);
+      const tiles = minimapData.tiles;
+      if (tiles) {
+        for (let r = 0; r < 20; r++) {
+          for (let c = 0; c < 20; c++) {
+            const t = tiles[r * 20 + c];
+            if (t === 0) continue;
+            g.fillStyle =
+              t === 1 ? '#b5533c' : t === 2 ? '#9aa4ad' : t === 3 ? '#3d7fd6' : 'rgba(47,143,58,0.7)';
+            g.fillRect(c * 2 * scale, r * 2 * scale, 2 * scale, 2 * scale);
+          }
+        }
+      }
+      for (const p of minimapData.pickups) {
+        g.fillStyle = '#ffd24a';
+        g.beginPath();
+        g.arc(toMap(p.x), toMap(p.z), 2, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (const t of minimapData.tanks) {
+        if (!t.alive) continue;
+        g.fillStyle = t.isSelf ? '#7CFC00' : t.team === 0 ? '#4a90d9' : '#d9534a';
+        g.beginPath();
+        g.arc(toMap(t.x), toMap(t.z), t.isSelf ? 3.5 : 2.5, 0, Math.PI * 2);
+        g.fill();
+        if (t.isSelf) {
+          g.strokeStyle = '#fff';
+          g.lineWidth = 1;
+          g.stroke();
+        }
+      }
+    };
+    draw();
+    const iv = setInterval(draw, 120);
+    return () => clearInterval(iv);
+  }, []);
+  return (
+    <canvas
+      ref={ref}
+      width={128}
+      height={128}
+      className="w-full rounded-xl border bg-background/60 shadow-lg shadow-black/30 backdrop-blur-md"
+    />
+  );
+}
+
 // ================= 游戏 HUD =================
 
 /** 悬浮竖向排行榜：全员按分数降序，自己高亮 */
@@ -263,7 +352,7 @@ function ScoreBoard({ s }: { s: AppState }) {
   const pingColor =
     s.ping >= 150 ? 'text-rose-400' : s.ping < 80 ? 'text-emerald-400' : 'text-muted-foreground';
   return (
-    <div className="absolute top-3 right-3 w-44 overflow-hidden rounded-xl border bg-background/60 text-xs shadow-lg shadow-black/30 backdrop-blur-md">
+    <div className="w-full overflow-hidden rounded-xl border bg-background/60 text-xs shadow-lg shadow-black/30 backdrop-blur-md">
       {/* 面板头：模式 + Ping */}
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
         <span className="font-semibold tracking-wider">
@@ -320,8 +409,18 @@ function GameHud({ s }: { s: AppState }) {
 
   return (
     <>
-      {/* 右上角：悬浮竖向排行榜（全员） */}
-      <ScoreBoard s={s} />
+      {/* 右上角：排行榜 + 小地图纵列 */}
+      <div className="absolute top-3 right-3 flex w-44 flex-col gap-2">
+        <ScoreBoard s={s} />
+        <Minimap />
+      </div>
+
+      {/* 死亡观战提示 */}
+      {!s.selfAlive && s.phase === 'playing' && (
+        <div className="absolute top-[30%] left-1/2 -translate-x-1/2 rounded-full border border-white/10 bg-background/70 px-5 py-2 text-sm font-semibold backdrop-blur-md">
+          💥 已击毁 · 观战中，即将重生…
+        </div>
+      )}
 
       {/* 左下：血条 */}
       <div className="absolute bottom-4 left-4 flex items-center gap-2">

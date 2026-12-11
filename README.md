@@ -57,8 +57,16 @@ node scripts/e2e.mjs
 ## 部署
 
 ```bash
-npm run deploy         # vite build → wrangler deploy
+npm run deploy         # vite build → wrangler deploy（需 wrangler login）
 ```
+
+### 可选：Turnstile 防刷
+
+1. Cloudflare 控制台创建 Turnstile widget，拿到 SiteKey / Secret
+2. 部署时配置 Secret：`wrangler secret put TURNSTILE_SECRET`
+3. 前端 `client/index.html` 加入 widget 脚本与容器，回调里设置 `window.turnstileToken = token`
+
+服务端检测到 `TURNSTILE_SECRET` 后，建房必须携带有效 token，未配置时零影响。
 
 ## 核心设计要点
 
@@ -69,5 +77,16 @@ npm run deploy         # vite build → wrangler deploy
   决策降频至 4-5Hz，决策间隙保持上次指令。
 - **防 DO 空转**：`humanCount === 0` 立即 clearInterval 并清理机器人。
 - **防切后台穿墙**：所有物理 `dt = Math.min(dt, 0.05)`。
+
+## 画面与手感特性
+
+- 黄昏天空穹顶 + 飘动云层 + 外围树木/岩石/围墙 + ACES 色调映射
+- 程序化 Low-Poly 坦克（倾斜前装甲/负重轮/炮口制退器/悬挂颠簸）
+- 倒角砖墙/钢板、风动草叶（顶点着色器）、出生点标记、道具光柱
+- 曳光炮弹 + 动态点光源、履带印、炮口火焰、爆炸碎片、击杀顿帧（hitstop）
+- 镜头冲击（开火/被击杀 FOV punch）、受击闪白、屏幕震动
+- 音效：动态压缩防爆音 + 同类音效冷却去重 + 程序化胜利 BGM
+- UI：React + shadcn/ui，手机横屏（矮屏）双列适配
+- 游戏内：悬浮竖向排行榜、小地图、击杀横幅、死亡观战提示
 
 详细开发方案见 `PLAN.md`，AI 编程约束见 `.cursorrules`。

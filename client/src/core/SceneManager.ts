@@ -8,6 +8,8 @@ export class SceneManager {
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
   private shakeOffset = new THREE.Vector3();
+  private baseFov = 50;
+  private fovPunch = 0;
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -113,8 +115,22 @@ export class SceneManager {
     );
   }
 
+  /** 开火/命中时的轻微镜头拉近（冲击感） */
+  punch(amount: number) {
+    this.fovPunch = Math.min(4, this.fovPunch + amount);
+  }
+
   render() {
     this.camera.position.add(this.shakeOffset);
+    if (this.fovPunch > 0.01) {
+      this.camera.fov = this.baseFov - this.fovPunch;
+      this.camera.updateProjectionMatrix();
+      this.fovPunch *= 0.82;
+    } else if (this.camera.fov !== this.baseFov) {
+      this.camera.fov = this.baseFov;
+      this.camera.updateProjectionMatrix();
+      this.fovPunch = 0;
+    }
     this.renderer.render(this.scene, this.camera);
     this.camera.position.sub(this.shakeOffset);
     this.shakeOffset.multiplyScalar(0.85);
