@@ -1,6 +1,13 @@
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
+
+// 构建版本戳：启动屏显示短 hash，用于排查 PWA 缓存旧版本问题
+let BUILD = 'dev';
+try {
+  BUILD = execSync('git rev-parse --short HEAD').toString().trim();
+} catch { /* 非 git 环境 */ }
 
 export default defineConfig({
   plugins: [tailwindcss()],
@@ -8,6 +15,9 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+  },
+  define: {
+    __TB_BUILD__: JSON.stringify(BUILD),
   },
   server: {
     proxy: {

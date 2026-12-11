@@ -23,7 +23,11 @@ import { SCORE_LIMIT, GRASS_SIGHT, GRASS_REVEAL } from '../../shared/constants';
 import { TILE } from '../../shared/mapData';
 import { grassCovered } from '../../shared/physics';
 
+declare const __TB_BUILD__: string;
+
 const app = document.getElementById('app')!;
+// 启动屏版本戳：排查 PWA 缓存旧版本时一眼确认加载的是哪个构建
+document.getElementById('tb-ver')!.textContent = __TB_BUILD__;
 // 重量级对象在 boot() 分阶段创建，期间启动屏进度条可正常渲染
 let scene: SceneManager;
 let effects: Effects;
