@@ -248,17 +248,53 @@ function WaitingScreen({ s }: { s: AppState }) {
 
 // ================= 游戏 HUD =================
 
-/** 榜单行：前 3 名 + 自己（若不在前 3 则追加在尾部高亮显示） */
-function hudRows(s: AppState) {
+/** 悬浮竖向排行榜：全员按分数降序，自己高亮 */
+function ScoreBoard({ s }: { s: AppState }) {
   const sorted = [...s.scores].sort((a, b) => b.score - a.score);
-  const top = sorted.slice(0, 3).map((p, rank) => ({ p, rank, self: p.id === s.selfId }));
-  const selfIdx = sorted.findIndex((p) => p.id === s.selfId);
-  if (selfIdx >= 3) top.push({ p: sorted[selfIdx], rank: selfIdx, self: true });
-  return top;
+  const local = s.mode === 'local';
+  const pingColor =
+    s.ping >= 150 ? 'text-rose-400' : s.ping < 80 ? 'text-emerald-400' : 'text-muted-foreground';
+  return (
+    <div className="absolute top-3 right-3 w-44 overflow-hidden rounded-xl border bg-background/60 text-xs shadow-lg shadow-black/30 backdrop-blur-md">
+      {/* 面板头：模式 + Ping */}
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
+        <span className="font-semibold tracking-wider">
+          {s.cfg.mode === 'team' ? '🛡️ 团队' : '⚔️ 混战'}
+        </span>
+        {local ? (
+          <span className="text-muted-foreground">本地</span>
+        ) : (
+          <span className={`flex items-center gap-1 ${pingColor}`}>
+            <Wifi className="size-3" /> {s.ping}ms
+          </span>
+        )}
+      </div>
+      {/* 全员榜单 */}
+      <div className="py-1">
+        {sorted.map((p, i) => {
+          const self = p.id === s.selfId;
+          return (
+            <div
+              key={p.id}
+              className={`flex items-center gap-1.5 px-3 py-1 ${self ? 'bg-amber-400/10' : ''}`}
+            >
+              <span className="w-4 text-center font-mono text-muted-foreground">
+                {i === 0 ? '👑' : i + 1}
+              </span>
+              <span className={`min-w-0 flex-1 truncate ${self ? 'font-bold text-foreground' : p.team === 0 ? 'text-sky-400' : 'text-rose-400'}`}>
+                {self && '🎯'}{p.name}
+                {p.bot && <span className="ml-0.5 opacity-60">🤖</span>}
+              </span>
+              <span className={`font-mono font-bold ${self ? 'text-amber-300' : 'text-foreground'}`}>{p.score}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function GameHud({ s }: { s: AppState }) {
-  const local = s.mode === 'local';
   const sorted = [...s.scores].sort((a, b) => b.score - a.score);
   const hpColor =
     s.selfHp > 60 ? 'bg-gradient-to-r from-emerald-500 to-lime-400'
@@ -276,34 +312,14 @@ function GameHud({ s }: { s: AppState }) {
 
   return (
     <>
-      {/* 顶部：模式 + 比分榜 */}
-      <div className="absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5">
-        <div className="rounded-full border bg-background/60 px-3 py-1 text-[11px] font-semibold tracking-wider backdrop-blur-md">
-          {s.cfg.mode === 'team' ? '🛡️ 团队对抗' : '⚔️ 自由混战'}
-        </div>
-        <div className="flex items-center gap-2.5 rounded-full border bg-background/60 px-4 py-1.5 text-sm font-bold backdrop-blur-md">
-          {hudRows(s).map(({ p, rank, self }) => (
-            <span key={p.id} className={self ? 'text-foreground' : p.team === 0 ? 'text-sky-400' : 'text-rose-400'}>
-              {rank === 0 && '👑'}{self && '🎯'}{p.name.length > 6 ? p.name.slice(0, 6) : p.name}{' '}
-              <span className={self ? 'text-amber-300' : 'text-foreground'}>{p.score}</span>
-              {!self && <span className="ml-0.5 align-super text-[10px] text-muted-foreground/60">{rank + 1}</span>}
-            </span>
-          ))}
-        </div>
-      </div>
+      {/* 右上角：悬浮竖向排行榜（全员） */}
+      <ScoreBoard s={s} />
 
       {/* 左下：血条 */}
       <div className="absolute bottom-4 left-4 flex items-center gap-2">
         <Heart className="size-5 fill-rose-500 text-rose-500 drop-shadow" />
         <Progress value={Math.max(0, s.selfHp)} indicatorClassName={hpColor} className="w-40 border border-white/15 bg-black/50" />
       </div>
-
-      {/* 右上：Ping */}
-      {!local && (
-        <div className={`absolute top-3 right-3 flex items-center gap-1.5 rounded-full border bg-background/60 px-2.5 py-1 text-[11px] backdrop-blur-md ${s.ping >= 150 ? 'text-rose-400' : s.ping < 80 ? 'text-emerald-400' : 'text-muted-foreground'}`}>
-          <Wifi className="size-3" /> {s.ping}ms
-        </div>
-      )}
 
       {/* 倒计时 */}
       {s.countdown > 0 && (
