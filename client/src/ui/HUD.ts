@@ -1,6 +1,8 @@
-// 游戏内 HUD：血条、战绩榜、Ping、倒计时、结算弹窗
+// 游戏内 HUD：血条、战绩榜、Ping、倒计时、结算弹窗（Tailwind 风格）
 import type { PlayerInfo, RoomPhase, RoomCfg } from '../../../shared/protocol';
 import type { RenderState } from '../core/types';
+
+const GLASS = 'rounded-2xl border border-white/10 bg-slate-950/60 backdrop-blur-md';
 
 export class HUD {
   private root: HTMLDivElement;
@@ -15,76 +17,55 @@ export class HUD {
 
   constructor(container: HTMLElement) {
     this.root = mk('div');
-    Object.assign(this.root.style, {
-      position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '10',
-      display: 'none',
-    });
+    this.root.className = 'pointer-events-none fixed inset-0 z-10 hidden';
     container.appendChild(this.root);
 
-    // 顶部：模式/阶段 + 比分榜
+    // 顶部：模式徽章 + 比分榜
     const top = mk('div');
-    Object.assign(top.style, {
-      position: 'absolute', top: '8px', left: '50%', transform: 'translateX(-50%)',
-      textAlign: 'center',
-    });
+    top.className = 'absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5';
     this.phaseEl = mk('div');
-    Object.assign(this.phaseEl.style, { fontSize: '13px', opacity: '0.85' });
+    this.phaseEl.className = `${GLASS} px-3 py-1 text-[11px] font-semibold tracking-wider text-slate-300`;
     this.scoreBar = mk('div');
-    Object.assign(this.scoreBar.style, {
-      display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '4px',
-      fontSize: '14px', fontWeight: '600',
-    });
+    this.scoreBar.className = `${GLASS} flex items-center gap-2.5 px-4 py-1.5 text-sm font-bold`;
     top.appendChild(this.phaseEl);
     top.appendChild(this.scoreBar);
     this.root.appendChild(top);
 
     // 左下：血条
     const hpWrap = mk('div');
-    Object.assign(hpWrap.style, {
-      position: 'absolute', left: '12px', bottom: '12px', width: '160px',
-      height: '14px', background: 'rgba(0,0,0,0.5)', borderRadius: '7px',
-      overflow: 'hidden',
-    });
+    hpWrap.className = 'absolute bottom-4 left-4 flex items-center gap-2';
+    const hpIcon = mk('div');
+    hpIcon.className = 'text-lg drop-shadow';
+    hpIcon.textContent = '❤️';
+    const hpTrack = mk('div');
+    hpTrack.className = 'h-3.5 w-40 overflow-hidden rounded-full border border-white/15 bg-black/50 backdrop-blur-sm';
     this.hpFill = mk('div');
-    Object.assign(this.hpFill.style, {
-      width: '100%', height: '100%', background: '#5cb85c',
-      transition: 'width 0.15s, background 0.3s',
-    });
-    hpWrap.appendChild(this.hpFill);
+    this.hpFill.className = 'h-full w-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150';
+    hpTrack.appendChild(this.hpFill);
+    hpWrap.appendChild(hpIcon);
+    hpWrap.appendChild(hpTrack);
     this.root.appendChild(hpWrap);
 
     // 右上：Ping
     this.pingEl = mk('div');
-    Object.assign(this.pingEl.style, {
-      position: 'absolute', right: '12px', top: '10px',
-      fontSize: '12px', opacity: '0.7',
-    });
+    this.pingEl.className = `${GLASS} absolute top-3 right-3 px-2.5 py-1 text-[11px] text-slate-400`;
     this.root.appendChild(this.pingEl);
 
     // 中央倒计时
     this.countEl = mk('div');
-    Object.assign(this.countEl.style, {
-      position: 'absolute', left: '50%', top: '38%', transform: 'translate(-50%,-50%)',
-      fontSize: '72px', fontWeight: '800', textShadow: '0 4px 12px rgba(0,0,0,0.6)',
-      display: 'none',
-    });
+    this.countEl.className =
+      'absolute top-[38%] left-1/2 hidden -translate-x-1/2 -translate-y-1/2 text-8xl font-black text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]';
     this.root.appendChild(this.countEl);
 
     // 结算面板
     this.endPanel = mk('div');
-    this.endPanel.className = 'ui-block';
-    Object.assign(this.endPanel.style, {
-      position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)',
-      background: 'rgba(15,20,32,0.95)', borderRadius: '14px', padding: '20px 28px',
-      minWidth: '280px', pointerEvents: 'auto', display: 'none',
-      boxShadow: '0 8px 40px rgba(0,0,0,0.6)',
-    });
+    this.endPanel.className = `ui-block pointer-events-auto absolute top-1/2 left-1/2 hidden w-[min(340px,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-white/10 bg-slate-900/90 p-6 shadow-2xl shadow-black/70 backdrop-blur-xl`;
     this.root.appendChild(this.endPanel);
   }
 
   show(v: boolean) {
-    this.root.style.display = v ? 'block' : 'none';
-    if (!v) this.endPanel.style.display = 'none';
+    this.root.classList.toggle('hidden', !v);
+    if (!v) this.endPanel.classList.add('hidden');
   }
 
   update(
@@ -96,74 +77,76 @@ export class HUD {
     ping: number,
     online: boolean
   ) {
-    this.phaseEl.textContent =
-      cfg.mode === 'team' ? '团队对抗' : '自由混战';
+    this.phaseEl.textContent = cfg.mode === 'team' ? '🛡️ 团队对抗' : '⚔️ 自由混战';
 
-    // 比分榜（前 4）
     const sorted = [...players].sort((p, q) => q.score - p.score).slice(0, 4);
     this.scoreBar.innerHTML = sorted
-      .map((p) => {
-        const color = p.team === 0 ? '#4a90d9' : '#d9534a';
+      .map((p, i) => {
+        const color = p.team === 0 ? 'text-sky-400' : 'text-rose-400';
         const name = p.name.length > 6 ? p.name.slice(0, 6) : p.name;
-        return `<span style="color:${color}">${name} ${p.score}</span>`;
+        const medal = i === 0 ? '👑' : '';
+        return `<span class="${color}">${medal}${name} <span class="text-white">${p.score}</span></span>`;
       })
-      .join('<span style="opacity:0.4">|</span>');
+      .join('<span class="text-slate-600">·</span>');
 
     const self = rs?.tanks.find((t) => t.isSelf);
     if (self) {
       this.hpFill.style.width = `${Math.max(0, self.hp)}%`;
-      this.hpFill.style.background =
-        self.hp > 60 ? '#5cb85c' : self.hp > 30 ? '#f0ad4e' : '#d9534a';
+      this.hpFill.className =
+        'h-full rounded-full transition-all duration-150 bg-gradient-to-r ' +
+        (self.hp > 60
+          ? 'from-emerald-500 to-lime-400'
+          : self.hp > 30
+            ? 'from-amber-500 to-yellow-400'
+            : 'from-rose-600 to-red-400');
     }
 
-    this.pingEl.textContent = online ? `Ping ${ping}ms` : '本地模式';
+    this.pingEl.textContent = online ? `Ping ${ping}ms` : '🖥️ 本地模式';
+    this.pingEl.classList.toggle('text-emerald-400/80', online && ping < 80);
+    this.pingEl.classList.toggle('text-rose-400/90', online && ping >= 150);
 
-    // 倒计时
     if (phase === 'countdown' && countdown > 0) {
-      this.countEl.style.display = 'block';
+      this.countEl.classList.remove('hidden');
       this.countEl.textContent = String(countdown);
     } else {
-      this.countEl.style.display = 'none';
+      this.countEl.classList.add('hidden');
     }
 
-    // 结算
-    if (phase === 'ended') {
-      if (this.endPanel.style.display === 'none') {
-        this.renderEnd(rs, players, cfg);
-      }
+    if (phase === 'ended' && this.endPanel.classList.contains('hidden')) {
+      this.renderEnd(rs, players, cfg);
     }
   }
 
   private renderEnd(rs: RenderState | null, players: PlayerInfo[], cfg: RoomCfg) {
     const sorted = [...players].sort((p, q) => q.score - p.score);
-    const self = rs?.tanks.find((t) => t.isSelf) ?? sorted.find((p) => p.id === sorted[0]?.id);
     let title = '对局结束';
     if (cfg.mode === 'team') {
       const s = [0, 0];
       for (const p of players) s[p.team] += p.score;
-      title = s[0] === s[1] ? '平局！' : s[0] > s[1] ? '蓝队获胜！' : '红队获胜！';
+      title = s[0] === s[1] ? '🤝 平局！' : s[0] > s[1] ? '🔵 蓝队获胜！' : '🔴 红队获胜！';
     } else {
-      title = `冠军：${sorted[0]?.name ?? '-'}`;
+      title = `🏆 冠军：${sorted[0]?.name ?? '-'}`;
     }
     const rows = sorted
       .map((p, i) => {
         const d = rs?.tanks.find((t) => t.id === p.id);
-        return `<div style="display:flex;justify-content:space-between;gap:16px;padding:3px 0">
-          <span>${i + 1}. ${p.name}${p.bot ? ' 🤖' : ''}</span>
-          <span>${p.score} 杀 / ${d?.deaths ?? p.deaths} 死</span></div>`;
+        const medal = ['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`;
+        return `<div class="flex items-center justify-between py-1.5 text-sm ${i === 0 ? 'font-bold text-amber-300' : 'text-slate-300'}">
+          <span>${medal} ${p.name}${p.bot ? ' 🤖' : ''}</span>
+          <span class="text-slate-400">${p.score} 杀 / ${d?.deaths ?? p.deaths} 死</span>
+        </div>`;
       })
       .join('');
     this.endPanel.innerHTML = `
-      <div style="font-size:20px;font-weight:700;margin-bottom:10px;text-align:center">${title}</div>
-      <div style="font-size:14px;margin-bottom:14px">${rows}</div>
-      <div style="display:flex;gap:10px">
-        <button id="hud-restart" style="flex:1">再来一局</button>
-        <button id="hud-leave" style="flex:1">返回主菜单</button>
+      <div class="mb-4 text-center text-xl font-black text-white">${title}</div>
+      <div class="mb-5 divide-y divide-white/5 rounded-xl bg-white/5 px-4 py-2">${rows}</div>
+      <div class="flex gap-2.5">
+        <button id="hud-restart" class="flex-1 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 px-4 py-2.5 text-sm font-bold text-white transition hover:from-indigo-400 hover:to-violet-400 active:scale-95">再来一局</button>
+        <button id="hud-leave" class="flex-1 rounded-xl border border-white/10 bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/20 active:scale-95">返回主菜单</button>
       </div>`;
-    this.endPanel.style.display = 'block';
+    this.endPanel.classList.remove('hidden');
     this.endPanel.querySelector('#hud-restart')!.addEventListener('click', () => this.onRestart?.());
     this.endPanel.querySelector('#hud-leave')!.addEventListener('click', () => this.onLeave?.());
-    void self;
   }
 }
 

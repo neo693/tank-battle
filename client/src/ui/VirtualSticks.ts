@@ -43,8 +43,10 @@ export class VirtualSticks {
   }
 
   setVisible(v: boolean) {
-    this.el.style.display = v ? 'block' : 'none';
+    this.el.classList.toggle('hidden', !v);
     if (!v) {
+      this.bases.left.classList.add('hidden');
+      this.bases.right.classList.add('hidden');
       this.pointers.clear();
       this.left = { active: false, x: 0, y: 0, mag: 0 };
       this.right = { active: false, x: 0, y: 0, mag: 0 };
@@ -53,17 +55,13 @@ export class VirtualSticks {
 
   private makeStick(): HTMLDivElement {
     const base = document.createElement('div');
-    Object.assign(base.style, {
-      position: 'absolute', width: `${this.RADIUS * 2}px`, height: `${this.RADIUS * 2}px`,
-      borderRadius: '50%', background: 'rgba(255,255,255,0.08)',
-      border: '2px solid rgba(255,255,255,0.25)', display: 'none',
-    });
+    base.className =
+      'absolute hidden rounded-full border-2 border-white/20 bg-white/5 backdrop-blur-sm';
+    base.style.width = `${this.RADIUS * 2}px`;
+    base.style.height = `${this.RADIUS * 2}px`;
     const knob = document.createElement('div');
-    Object.assign(knob.style, {
-      position: 'absolute', left: '50%', top: '50%',
-      width: '48px', height: '48px', marginLeft: '-24px', marginTop: '-24px',
-      borderRadius: '50%', background: 'rgba(255,255,255,0.35)',
-    });
+    knob.className =
+      'absolute top-1/2 left-1/2 -mt-6 -ml-6 h-12 w-12 rounded-full border border-white/30 bg-white/30 shadow-lg';
     base.appendChild(knob);
     return base;
   }
@@ -111,12 +109,12 @@ export class VirtualSticks {
     if (side === 'right' && st.mag > 0.25 && st.mag < 0.9) this.releaseFire = true;
     st.active = false;
     st.x = 0; st.y = 0; st.mag = 0;
-    this.bases[side].style.display = 'none';
+    this.bases[side].classList.add('hidden');
   };
 
   private placeStick(side: 'left' | 'right', x: number, y: number) {
     const b = this.bases[side];
-    b.style.display = 'block';
+    b.classList.remove('hidden');
     b.style.left = `${x - this.RADIUS}px`;
     b.style.top = `${y - this.RADIUS}px`;
     this.moveKnob(side, 0, 0);

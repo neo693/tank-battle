@@ -1,5 +1,6 @@
 // 入口：主循环、模式切换（本地单人 / 联机）、事件驱动的特效与音效
 import * as THREE from 'three';
+import './index.css';
 import { SceneManager } from './core/SceneManager';
 import { InputManager } from './core/InputManager';
 import { SoundManager } from './core/SoundManager';
@@ -83,7 +84,8 @@ function startOnline(roomId: string) {
   mode = 'online';
   engine = null;
   clearViews();
-  lobby.showMenu(false);
+  lobby.showRoom(true);
+  lobby.setStatus('连接中…');
   hud.show(false);
   input.setTouchMode(false);
   const name = localStorage.getItem('tb-name') ?? '玩家';
@@ -91,18 +93,16 @@ function startOnline(roomId: string) {
   net.onStatus = (text) => lobby.setStatus(text);
   net.onRoom = (msg) => {
     if (msg.tiles.length) mapView.build(msg.tiles);
-    if (msg.phase === 'playing' || msg.phase === 'ended') {
-      lobby.showMenu(false);
-      hud.show(true);
-      input.setTouchMode(isTouch);
-    } else if (msg.phase === 'waiting') {
+    if (msg.phase === 'waiting') {
+      lobby.showRoom(true);
       hud.show(false);
       input.setTouchMode(false);
       lobby.updateRoom(net.roomId, msg.phase, msg.players, msg.owner, msg.cfg, net.pid);
-    }
-    if (msg.phase === 'countdown') {
-      lobby.showMenu(false);
+    } else {
+      // countdown / playing / ended：隐藏大厅层，展示游戏
+      lobby.showRoom(false);
       hud.show(true);
+      input.setTouchMode(isTouch);
     }
   };
   net.onEvents = (ev) => handleEvents(ev);
@@ -216,11 +216,8 @@ function updateOrientationHint() {
   if (isTouch && mode !== 'menu' && portrait) {
     if (!landscapeHint) {
       landscapeHint = document.createElement('div');
-      Object.assign(landscapeHint.style, {
-        position: 'fixed', top: '10px', left: '50%', transform: 'translateX(-50%)',
-        background: 'rgba(0,0,0,0.6)', padding: '6px 14px', borderRadius: '16px',
-        fontSize: '12px', zIndex: '40',
-      });
+      landscapeHint.className =
+        'fixed top-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/10 bg-slate-950/70 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md';
       landscapeHint.textContent = '🔄 建议横屏游玩';
       document.body.appendChild(landscapeHint);
     }
@@ -263,6 +260,7 @@ function frame(nowMs: number) {
     curRs = rs;
     if (net.phase === 'waiting') {
       lobby.updateRoom(net.roomId, net.phase, net.players, net.owner, net.cfg, net.pid);
+      input.setTouchMode(false);
     } else if (rs) {
       hud.update(rs, net.players, net.phase, net.cfg, net.countdown, net.pingMs, true);
       if (net.countdown > 0 && net.countdown !== lastCountdown) {
