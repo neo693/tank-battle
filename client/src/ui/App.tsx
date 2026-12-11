@@ -270,7 +270,7 @@ function KillFeed({ s }: { s: AppState }) {
   const items = s.feed.filter((f) => now - f.t < 4000);
   if (items.length === 0) return null;
   return (
-    <div className="absolute top-16 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 short:top-12">
+    <div className="absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 short:top-2">
       {items.map((f) => (
         <div
           key={f.id}
