@@ -132,7 +132,15 @@ function leaveToMenu() {
   engine = null;
   clearViews();
   input.setTouchMode(false);
+  sound.stopResultMusic();
   store.set({ screen: 'menu', status: '' });
+}
+
+/** 结算界面播放/停止胜利音乐 */
+function syncResultMusic() {
+  const st = store.get();
+  if (st.screen === 'game' && st.phase === 'ended') sound.startResultMusic();
+  else sound.stopResultMusic();
 }
 
 // ---------------- 事件 → 特效/音效 ----------------
@@ -286,6 +294,11 @@ function frame(nowMs: number) {
       const me = engine.toRenderState().tanks.find((t) => t.isSelf);
       if (me && me.alive) input.setSelf(me.x, me.z);
       engine.step(dt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
+      // 事件即时消费并清空，防止结算后每帧重复播放
+      if (engine.lastEvents.length) {
+        handleEvents(engine.lastEvents);
+        engine.lastEvents = [];
+      }
       // 单机胜负：达到击杀分上限
       const maxScore = Math.max(...[...engine.gs.tanks.values()].map((t) => t.score));
       if (maxScore >= SCORE_LIMIT) {
@@ -295,7 +308,6 @@ function frame(nowMs: number) {
     }
     rs = engine.toRenderState();
     curRs = rs;
-    handleEvents(engine.lastEvents);
   } else if (mode === 'online') {
     input.update();
     net.pump(now);
@@ -314,6 +326,7 @@ function frame(nowMs: number) {
   }
   effects.update(dt);
   updateOrientationHint();
+  syncResultMusic();
   scene.render();
 }
 
