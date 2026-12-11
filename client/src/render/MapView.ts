@@ -197,10 +197,10 @@ export class MapView {
         const color = PICKUP_COLORS[p.type] ?? 0xffffff;
         // 不受光照影响的自发光本体（暗色地图上也醒目）
         const core = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.38),
+          new THREE.OctahedronGeometry(0.55),
           new THREE.MeshBasicMaterial({ color })
         );
-        core.position.y = 0.75;
+        core.position.y = 0.85;
         // additive 光晕 billboard，脉动呼吸
         const glow = new THREE.Sprite(
           new THREE.SpriteMaterial({
@@ -208,18 +208,32 @@ export class MapView {
             blending: THREE.AdditiveBlending, depthWrite: false,
           })
         );
-        glow.position.y = 0.75;
-        g.add(core, glow);
+        glow.position.y = 0.85;
+        // 地面光圈：俯视视角下快速定位
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.55, 0.78, 24),
+          new THREE.MeshBasicMaterial({
+            color, transparent: true, opacity: 0.45,
+            blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
+          })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        g.add(core, glow, ring);
         this.pickupGroup.add(g);
         this.pickupMeshes.set(p.id, g);
       }
       const core = g.children[0] as THREE.Mesh;
       const glow = g.children[1] as THREE.Sprite;
-      const bob = 0.75 + Math.sin(time * 3 + p.id) * 0.12;
+      const ring = g.children[2] as THREE.Mesh;
+      const bob = 0.85 + Math.sin(time * 3 + p.id) * 0.15;
       core.position.y = bob;
       glow.position.y = bob;
-      const pulse = 1.6 + 0.35 * Math.sin(time * 4 + p.id);
+      const pulse = 2.3 + 0.5 * Math.sin(time * 4 + p.id);
       glow.scale.set(pulse, pulse, 1);
+      // 光圈缓慢旋转 + 透明度呼吸
+      ring.rotation.z = time * 0.8;
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.15 * Math.sin(time * 4 + p.id);
       core.rotation.y = time * 2;
       g.position.set(p.x, 0, p.z);
     }
