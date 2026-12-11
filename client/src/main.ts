@@ -124,8 +124,14 @@ async function boot() {
 
 // ---------------- 模式切换 ----------------
 
+/** 浏览器主题色跟随场景：菜单深色 ↔ 对局天空色（iOS Safari 会给工具栏染色） */
+function setThemeColor(color: string) {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+}
+
 function startLocal(cfg: LocalConfig) {
   mode = 'local';
+  setThemeColor('#22304f');
   // 点击手势内尝试全屏沉浸（Android 隐藏导航栏并锁横屏；iOS 不支持则跳过）
   if (isTouch) void toggleFullscreen();
   localEnded = false;
@@ -150,6 +156,7 @@ function startLocal(cfg: LocalConfig) {
 
 function startOnline(roomId: string) {
   mode = 'online';
+  setThemeColor('#22304f');
   if (isTouch) void toggleFullscreen();
   engine = null;
   clearViews();
@@ -184,6 +191,7 @@ function startOnline(roomId: string) {
 
 function leaveToMenu() {
   mode = 'menu';
+  setThemeColor('#0a0e18');
   engine = null;
   clearViews();
   input.setTouchMode(false);
