@@ -535,14 +535,20 @@ function GameHud({ s }: { s: AppState }) {
         </div>
       )}
 
-      {/* 左下：血条 */}
-      <div className="absolute bottom-4 left-4 flex items-center gap-2">
+      {/* 左下：血条（避让刘海/Home 指示器安全区） */}
+      <div
+        className="absolute bottom-4 left-4 flex items-center gap-2"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)' }}
+      >
         <Heart className="size-5 fill-rose-500 text-rose-500 drop-shadow" />
         <Progress value={Math.max(0, s.selfHp)} indicatorClassName={hpColor} className="w-40 border border-white/15 bg-black/50" />
       </div>
 
-      {/* 右下：全屏 + 帮助 */}
-      <div className="absolute right-3 bottom-3 flex items-center gap-2">
+      {/* 右下：全屏 + 帮助（避让安全区） */}
+      <div
+        className="absolute right-3 bottom-3 flex items-center gap-2"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
+      >
         {IS_TOUCH && <FullscreenButton />}
         <HelpButton />
       </div>

@@ -49,6 +49,12 @@ export class SceneManager {
     this.buildGround();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // iOS PWA 启动/旋转时 innerHeight 可能滞后，visualViewport 更可靠
+    window.visualViewport?.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this.resize(), 300);
+      setTimeout(() => this.resize(), 800);
+    });
   }
 
   private buildGround() {
@@ -84,8 +90,10 @@ export class SceneManager {
 
   /** 调整相机距离让整个地图落入视野；宽高比变化时自动适应（竖屏拉高） */
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    // PWA/安全区域下用 visualViewport 真实可见尺寸，避免底部黑边
+    const vv = window.visualViewport;
+    const w = Math.round(vv?.width ?? window.innerWidth);
+    const h = Math.round(vv?.height ?? window.innerHeight);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
 

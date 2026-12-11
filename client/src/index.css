@@ -63,7 +63,8 @@ html,
 body {
   height: 100%;
   overflow: hidden;
-  background: var(--background);
+  /* 与 3D 场景天空同色：PWA 安全区/视口偏差露出时不突兀 */
+  background: #22304f;
   color: var(--foreground);
   touch-action: none;
   user-select: none;
