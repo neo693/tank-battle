@@ -25,8 +25,8 @@ export class Effects {
   private trackFree: TrackMark[] = [];
 
   constructor(private scene: THREE.Scene) {
-    // 履带印对象池：渐隐的深色贴地四边形
-    const trackGeo = new THREE.PlaneGeometry(1.0, 1.4);
+    // 履带印对象池：小而淡的贴地四边形，快速渐隐
+    const trackGeo = new THREE.PlaneGeometry(0.7, 0.85);
     for (let i = 0; i < 70; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0x24301c, transparent: true, opacity: 0, depthWrite: false,
@@ -119,8 +119,8 @@ export class Effects {
     t.mesh.visible = true;
     t.mesh.position.set(x, 0.02, z);
     t.mesh.rotation.z = -hull;
-    (t.mesh.material as THREE.MeshBasicMaterial).opacity = 0.4;
-    t.life = 5;
+    (t.mesh.material as THREE.MeshBasicMaterial).opacity = 0.28;
+    t.life = 2.2;
   }
 
   update(dt: number) {
@@ -135,7 +135,7 @@ export class Effects {
         mat.opacity = 0;
         this.trackFree.push(t);
       } else {
-        mat.opacity = 0.4 * Math.min(1, t.life / 2);
+        mat.opacity = 0.28 * Math.min(1, t.life / 0.8);
       }
     }
     for (const p of this.pool) {
