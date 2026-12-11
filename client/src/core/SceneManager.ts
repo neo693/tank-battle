@@ -14,10 +14,13 @@ export class SceneManager {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 电影级色调映射，提升黄昏氛围质感
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
     container.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(0x1a2233);
-    this.scene.fog = new THREE.Fog(0x1a2233, 60, 120);
+    this.scene.background = new THREE.Color(0x22304f);
+    this.scene.fog = new THREE.Fog(0x3a4a6e, 70, 150);
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
 
     // 灯光

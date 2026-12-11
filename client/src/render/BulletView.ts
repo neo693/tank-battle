@@ -7,9 +7,17 @@ const POOL = 40;
 export class BulletView {
   private group = new THREE.Group();
   private pool: THREE.Mesh[] = [];
+  private lights: THREE.PointLight[] = [];
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
+    // 炮弹动态光源：照亮周围坦克与地面（限制 2 盏控性能）
+    for (let i = 0; i < 2; i++) {
+      const l = new THREE.PointLight(0xffb347, 26, 8, 2);
+      l.visible = false;
+      scene.add(l);
+      this.lights.push(l);
+    }
     const geo = new THREE.CapsuleGeometry(0.09, 0.45, 4, 8);
     geo.rotateX(Math.PI / 2); // 烘进几何体：胶囊从 Y 轴转到 Z 轴，之后只需旋转 rotation.y
     for (let i = 0; i < POOL; i++) {
@@ -24,6 +32,16 @@ export class BulletView {
   /** 每帧同步：曳光弹沿飞行方向拉伸，末端带光晕 */
   update(bullets: RenderBullet[], time: number) {
     const n = Math.min(bullets.length, this.pool.length);
+    // 动态光跟随最前的两发炮弹
+    for (let i = 0; i < this.lights.length; i++) {
+      const l = this.lights[i];
+      if (i < bullets.length) {
+        l.visible = true;
+        l.position.set(bullets[i].x, 0.9, bullets[i].z);
+      } else {
+        l.visible = false;
+      }
+    }
     for (let i = 0; i < this.pool.length; i++) {
       const m = this.pool[i];
       if (i >= n) {

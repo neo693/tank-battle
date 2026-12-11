@@ -13,6 +13,7 @@ import { TankView, TEAM_COLORS } from './render/TankView';
 import { MapView } from './render/MapView';
 import { Effects } from './render/Effects';
 import { BulletView } from './render/BulletView';
+import { Environment } from './render/Environment';
 import { App } from './ui/App';
 import { store } from './ui/store';
 import type { RenderState } from './core/types';
@@ -24,6 +25,7 @@ const scene = new SceneManager(app);
 const effects = new Effects(scene.scene);
 const mapView = new MapView(scene.scene);
 const bulletView = new BulletView(scene.scene);
+const environment = new Environment(scene.scene);
 const sound = new SoundManager();
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const input = new InputManager(scene, isTouch);
@@ -187,10 +189,20 @@ function handleNewBullets(rs: RenderState) {
 
 // ---------------- 视图同步 ----------------
 
+const lastPos = new Map<string, { x: number; z: number }>();
+
 function syncViews(rs: RenderState, time: number, dt: number) {
   const seen = new Set<string>();
   for (const t of rs.tanks) {
     seen.add(t.id);
+    // 履带印：移动超过阈值时留下渐隐印记
+    const prev = lastPos.get(t.id);
+    if (prev && t.alive && Math.hypot(t.x - prev.x, t.z - prev.z) > 0.45) {
+      effects.spawnTrack(prev.x, prev.z, t.hull);
+      lastPos.set(t.id, { x: t.x, z: t.z });
+    } else if (!prev) {
+      lastPos.set(t.id, { x: t.x, z: t.z });
+    }
     let v = tankViews.get(t.id);
     if (!v) {
       v = new TankView(TEAM_COLORS[t.team % TEAM_COLORS.length]);
@@ -209,9 +221,11 @@ function syncViews(rs: RenderState, time: number, dt: number) {
       scene.scene.remove(v.group);
       v.dispose();
       tankViews.delete(id);
+      lastPos.delete(id);
     }
   }
   mapView.syncPickups(rs.pickups, time);
+  mapView.animate(time);
   bulletView.update(rs.bullets, time);
   handleNewBullets(rs);
 }
@@ -342,6 +356,7 @@ function frame(nowMs: number) {
   if (showAim && input.aimPoint) aimRing.position.set(input.aimPoint.x, 0.06, input.aimPoint.z);
 
   effects.update(dt);
+  environment.update(dt);
   updateOrientationHint();
   syncResultMusic();
   scene.render();

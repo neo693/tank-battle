@@ -12,12 +12,34 @@ interface Particle {
 
 const POOL_SIZE = 220;
 
+interface TrackMark {
+  mesh: THREE.Mesh;
+  life: number;
+}
+
 export class Effects {
   private pool: Particle[] = [];
   private free: Particle[] = [];
   private geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+  private tracks: TrackMark[] = [];
+  private trackFree: TrackMark[] = [];
 
   constructor(private scene: THREE.Scene) {
+    // 履带印对象池：渐隐的深色贴地四边形
+    const trackGeo = new THREE.PlaneGeometry(1.0, 1.4);
+    for (let i = 0; i < 70; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x24301c, transparent: true, opacity: 0, depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(trackGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.02;
+      mesh.visible = false;
+      scene.add(mesh);
+      const t: TrackMark = { mesh, life: 0 };
+      this.tracks.push(t);
+      this.trackFree.push(t);
+    }
     for (let i = 0; i < POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
       const mesh = new THREE.Mesh(this.geo, mat);
@@ -90,7 +112,32 @@ export class Effects {
     }
   }
 
+  /** 坦克驶过留下渐隐履带印 */
+  spawnTrack(x: number, z: number, hull: number) {
+    const t = this.trackFree.pop();
+    if (!t) return;
+    t.mesh.visible = true;
+    t.mesh.position.set(x, 0.02, z);
+    t.mesh.rotation.z = -hull;
+    (t.mesh.material as THREE.MeshBasicMaterial).opacity = 0.4;
+    t.life = 5;
+  }
+
   update(dt: number) {
+    // 履带印渐隐
+    for (let i = this.tracks.length - 1; i >= 0; i--) {
+      const t = this.tracks[i];
+      if (t.life <= 0) continue;
+      t.life -= dt;
+      const mat = t.mesh.material as THREE.MeshBasicMaterial;
+      if (t.life <= 0) {
+        t.mesh.visible = false;
+        mat.opacity = 0;
+        this.trackFree.push(t);
+      } else {
+        mat.opacity = 0.4 * Math.min(1, t.life / 2);
+      }
+    }
     for (const p of this.pool) {
       if (p.life <= 0) continue;
       p.life -= dt;

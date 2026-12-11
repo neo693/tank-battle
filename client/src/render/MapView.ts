@@ -10,6 +10,7 @@ const PICKUP_COLORS = [0xffffff, 0x6ee76e, 0x66ccff, 0xffd24a, 0xff7ad9];
 export class MapView {
   private scene: THREE.Scene;
   private meshes: Partial<Record<number, THREE.InstancedMesh>> = {};
+  private waterMesh: THREE.InstancedMesh | null = null;
   private cellInstance = new Map<number, { type: number; idx: number }>();
   private pickupGroup = new THREE.Group();
   private pickupMeshes = new Map<number, THREE.Mesh>();
@@ -39,7 +40,7 @@ export class MapView {
 
     mk(TILE.BRICK, 0xb5533c, 1.0, 0.5);
     mk(TILE.STEEL, 0x9aa4ad, 1.1, 0.55);
-    mk(TILE.WATER, 0x3d7fd6, 0.15, 0.08, { transparent: true, opacity: 0.85 });
+    this.waterMesh = mk(TILE.WATER, 0x3d7fd6, 0.15, 0.08, { transparent: true, opacity: 0.85 }) ?? null;
     const grass = mk(TILE.GRASS, 0x2f8f3a, 1.4, 0.7, { transparent: true, opacity: 0.65, depthWrite: false });
     if (grass) grass.renderOrder = 5;
 
@@ -85,6 +86,14 @@ export class MapView {
     im.setMatrixAt(rec.idx, this.dummy.matrix);
     im.instanceMatrix.needsUpdate = true;
     this.cellInstance.delete(cellIdx);
+  }
+
+  /** 每帧：水面波光涌动 */
+  animate(time: number) {
+    if (!this.waterMesh) return;
+    const mat = this.waterMesh.material as THREE.MeshLambertMaterial;
+    mat.opacity = 0.72 + 0.16 * Math.sin(time * 1.8);
+    mat.color.setHSL(0.58, 0.62, 0.5 + 0.06 * Math.sin(time * 2.6));
   }
 
   syncPickups(list: RenderPickup[], time: number) {
