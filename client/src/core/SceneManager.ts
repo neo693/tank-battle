@@ -4,6 +4,7 @@ import { HALF, CELL } from '../../../shared/constants';
 import { TILE } from '../../../shared/mapData';
 
 export class SceneManager {
+  private container: HTMLElement;
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
@@ -17,6 +18,7 @@ export class SceneManager {
   private pickOut = new THREE.Vector3();
 
   constructor(container: HTMLElement) {
+    this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     // Retina 屏 2x DPR + MSAA + 软阴影填充量极大，1.5x 肉眼几乎无差别
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -90,10 +92,10 @@ export class SceneManager {
 
   /** 调整相机距离让整个地图落入视野；宽高比变化时自动适应（竖屏拉高） */
   resize() {
-    // PWA/安全区域下用 visualViewport 真实可见尺寸，避免底部黑边
+    // PWA/安全区域下取 visualViewport 与容器(100vh)的较大值，避免底部黑边
     const vv = window.visualViewport;
-    const w = Math.round(vv?.width ?? window.innerWidth);
-    const h = Math.round(vv?.height ?? window.innerHeight);
+    const w = Math.round(Math.max(vv?.width ?? window.innerWidth, this.container.clientWidth));
+    const h = Math.round(Math.max(vv?.height ?? window.innerHeight, this.container.clientHeight));
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
 

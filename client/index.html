@@ -15,9 +15,22 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <title>3D 坦克大战</title>
   <style>
-    /* 根背景必须内联：打包 CSS 加载完成前露底区域会是默认白色，
-       这里提前铺上与菜单同款的深色渐变 */
-    html { background: linear-gradient(135deg, #0a0e18 0%, #101830 55%, #1e1b4b 100%) fixed; }
+    /* 根背景必须内联：实色 background-color 兜底避免 iOS PWA 露底透黑，
+       去掉 fixed 防止 WebKit 裁剪渐变到布局视口 */
+    html {
+      background-color: #161a3b;
+      background-image: linear-gradient(135deg, #0a0e18 0%, #101830 55%, #1e1b4b 100%);
+      background-repeat: no-repeat;
+      background-size: 100% 100%;
+      min-height: 100%;
+    }
+    body {
+      background-color: #161a3b;
+    }
+    @media (display-mode: standalone), (display-mode: fullscreen) {
+      html, body { height: 100vh; }
+      #tb-splash { min-height: 100vh; }
+    }
     /* 启动屏：不依赖任何 JS 包，首字节即渲染 */
     #tb-splash {
       position: fixed; inset: 0; z-index: 100;

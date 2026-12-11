@@ -72,19 +72,39 @@ body {
   font-family: var(--font-sans);
 }
 
-/* 根元素背景会绘制到整个可视画布（含 iOS PWA 布局视口之外的露底区域），
-   用与菜单同款渐变，露底部分与页面无缝衔接 */
+/* html 与 body 都必须显式设实色 background-color（不能把 body 设为 transparent）：
+   - iOS PWA 露底区域取 html 底色；
+   - iOS 26 Safari 底部悬浮栏取 body / 贴底元素的实色 background-color 做染色，
+     若为 transparent 则在浅色系统下会回退为纯白底栏。 */
 html {
-  background: linear-gradient(135deg, #0a0e18 0%, #101830 55%, #1e1b4b 100%) fixed;
+  background-color: #161a3b;
+  background-image: linear-gradient(135deg, #0a0e18 0%, #101830 55%, #1e1b4b 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
 body {
-  background: transparent;
+  background-color: #161a3b;
 }
 
 #app {
   position: fixed;
   inset: 0;
+}
+
+/* iOS PWA (black-translucent + viewport-fit=cover) 已知 WebKit Bug：
+   height: 100% / 100dvh / fixed inset: 0 会比物理屏矮一个状态栏高度，底部露出一截纯黑下巴。
+   standalone/fullscreen 模式下强制 100vh 撑满物理屏幕。 */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body {
+    height: 100vh;
+  }
+  #app,
+  #ui-shell,
+  #tb-splash {
+    min-height: 100vh;
+  }
 }
 
 canvas {
