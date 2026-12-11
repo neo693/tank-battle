@@ -1,4 +1,7 @@
 // Worker 入口：静态资源托管 + WebSocket 路由分发
+export { LobbyDO } from './LobbyDO';
+export { RoomDO } from './RoomDO';
+
 export interface Env {
   LOBBY: DurableObjectNamespace;
   ROOM: DurableObjectNamespace;
