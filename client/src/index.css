@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* 矮屏（手机横屏）适配变体 */
+@custom-variant short (@media (max-height: 540px));
 
 /* shadcn/ui 主题变量（zinc 底色 + 靛蓝主色，游戏风深色定制） */
 :root {

@@ -46,19 +46,21 @@ function MenuScreen({ s }: { s: AppState }) {
   const saveName = () => store.setName(name.trim() || '玩家');
 
   return (
-    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4">
-      <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl">
-        <div className="mb-6 text-center">
-          <Joystick className="mx-auto mb-2 size-10 text-primary" />
-          <h1 className="bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 bg-clip-text text-3xl font-black tracking-wide text-transparent">
+    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
+      <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl short:w-[min(760px,97vw)] short:p-4 short:grid short:grid-cols-2 short:gap-5 short:items-start">
+        {/* 左列：标题 + 本地对战 */}
+        <div>
+        <div className="mb-6 text-center short:mb-3">
+          <Joystick className="mx-auto mb-2 size-10 text-primary short:hidden" />
+          <h1 className="bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 bg-clip-text text-3xl font-black tracking-wide text-transparent short:text-2xl">
             3D 坦克大战
           </h1>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground short:mt-1">
             Web 跨端联机 · 大乱斗 / 团队对抗 · 即开即玩
           </p>
         </div>
 
-        <div className="mb-4 space-y-1.5">
+        <div className="mb-4 space-y-1.5 short:mb-2.5">
           <Label htmlFor="name" className="text-xs text-muted-foreground">昵称</Label>
           <Input
             id="name" value={name} maxLength={12} placeholder="输入你的昵称"
@@ -66,7 +68,7 @@ function MenuScreen({ s }: { s: AppState }) {
           />
         </div>
 
-        <div className="mb-3 grid grid-cols-2 gap-2.5">
+        <div className="mb-3 grid grid-cols-2 gap-2.5 short:mb-2">
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">机器人难度</Label>
             <Select value={diff} onValueChange={(v) => setDiff(v as DiffKey)}>
@@ -93,16 +95,19 @@ function MenuScreen({ s }: { s: AppState }) {
         </div>
 
         <Button
-          className="mb-6 h-11 w-full text-base"
+          className="mb-6 h-11 w-full text-base short:mb-0 short:h-10"
           onClick={() => { saveName(); store.actions.startLocal({ name, botCount: Number(bots), diff }); }}
         >
           <Play className="size-4" /> 单人练习
           <span className="font-normal opacity-70">打人机 · 离线可玩</span>
         </Button>
+        </div>
 
-        <Separator className="mb-5" />
+        {/* 右列：联机（竖屏时为分隔线下方，横屏时为第二列） */}
+        <div className="short:border-l short:border-white/10 short:pl-5">
+        <Separator className="mb-5 short:hidden" />
 
-        <div className="mb-3 flex gap-2.5">
+        <div className="mb-3 flex gap-2.5 short:mb-2">
           <Button variant="secondary" className="flex-1" onClick={() => { saveName(); store.createRoom(); }}>
             <Plus className="size-4" /> 创建房间
           </Button>
@@ -121,7 +126,7 @@ function MenuScreen({ s }: { s: AppState }) {
           <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">公开房间</span>
           <RefreshCw className="size-3 text-muted-foreground/50" />
         </div>
-        <div className="max-h-44 space-y-1.5 overflow-y-auto">
+        <div className="max-h-44 space-y-1.5 overflow-y-auto short:max-h-32 short:space-y-1">
           {s.rooms.length === 0 && (
             <div className="rounded-lg border border-dashed py-5 text-center text-xs text-muted-foreground">
               暂无公开房间，创建一个吧
@@ -144,7 +149,8 @@ function MenuScreen({ s }: { s: AppState }) {
             </button>
           ))}
         </div>
-        {s.status && <p className="mt-3 text-center text-xs text-amber-300/80">{s.status}</p>}
+        {s.status && <p className="mt-3 text-center text-xs text-amber-300/80 short:mt-1.5">{s.status}</p>}
+        </div>
       </div>
     </div>
   );
@@ -167,20 +173,21 @@ function WaitingScreen({ s }: { s: AppState }) {
   };
 
   return (
-    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4">
-      <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl">
-        <div className="mb-5 text-center">
+    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
+      <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl short:grid short:w-[min(700px,97vw)] short:grid-cols-[1fr_1.3fr] short:gap-5 short:items-start short:p-4">
+        <div className="mb-5 text-center short:mb-0">
           <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">房间码</p>
-          <p className="mt-1 text-4xl font-black tracking-[0.3em]">{s.roomId || '-----'}</p>
-          <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={copyLink}>
+          <p className="mt-1 text-4xl font-black tracking-[0.3em] short:text-3xl short:tracking-[0.2em]">{s.roomId || '-----'}</p>
+          <Button variant="outline" size="sm" className="mt-3 rounded-full short:mt-2" onClick={copyLink}>
             {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
             {copied ? '已复制' : '复制邀请链接'}
           </Button>
         </div>
 
-        <div className="mb-5 space-y-1.5">
+        <div>
+        <div className="mb-5 max-h-64 space-y-1.5 overflow-y-auto short:mb-2.5 short:max-h-40 short:space-y-1">
           {s.players.map((p) => (
-            <div key={p.id} className="flex items-center justify-between rounded-lg border border-transparent bg-secondary/50 px-3.5 py-2 text-sm">
+            <div key={p.id} className="flex items-center justify-between rounded-lg border border-transparent bg-secondary/50 px-3.5 py-2 text-sm short:px-3 short:py-1 short:text-xs">
               <span className="flex items-center gap-2">
                 <span className={p.team === 0 ? 'text-sky-400' : 'text-rose-400'}>■</span>
                 {p.id === s.owner && <Crown className="size-3.5 text-amber-300" />}
@@ -205,7 +212,7 @@ function WaitingScreen({ s }: { s: AppState }) {
         </div>
 
         {isOwner && s.phase === 'waiting' && (
-          <div className="mb-4 flex gap-2">
+          <div className="mb-4 flex gap-2 short:mb-2">
             <Button
               variant="secondary" className="flex-1"
               onClick={() => store.actions.cfg({ mode: s.cfg.mode === 'team' ? 'ffa' : 'team' })}
@@ -220,10 +227,10 @@ function WaitingScreen({ s }: { s: AppState }) {
           </div>
         )}
 
-        {s.status && <p className="mb-3 text-center text-xs text-amber-300/80">{s.status}</p>}
+        {s.status && <p className="mb-3 text-center text-xs text-amber-300/80 short:mb-1.5">{s.status}</p>}
 
-        <div className="flex gap-2.5">
-          <Button variant="ghost" className="flex-1" onClick={() => store.actions.leave()}>
+        <div className="flex gap-2.5 short:gap-2">
+          <Button variant="ghost" className="flex-1 short:h-9" onClick={() => store.actions.leave()}>
             <LogOut className="size-4" /> 离开
           </Button>
           {!isOwner && (
@@ -236,10 +243,11 @@ function WaitingScreen({ s }: { s: AppState }) {
             </Button>
           )}
           {isOwner && (
-            <Button className="flex-[1.5]" onClick={() => store.actions.start()}>
+            <Button className="flex-[1.5] short:h-9" onClick={() => store.actions.start()}>
               <Play className="size-4" /> {s.phase === 'ended' ? '再来一局' : '开始对战'}
             </Button>
           )}
+        </div>
         </div>
       </div>
     </div>
