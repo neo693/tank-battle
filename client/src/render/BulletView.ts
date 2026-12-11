@@ -11,10 +11,10 @@ export class BulletView {
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
     const geo = new THREE.CapsuleGeometry(0.09, 0.45, 4, 8);
+    geo.rotateX(Math.PI / 2); // 烘进几何体：胶囊从 Y 轴转到 Z 轴，之后只需旋转 rotation.y
     for (let i = 0; i < POOL; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0xffd24a });
       const m = new THREE.Mesh(geo, mat);
-      m.rotation.x = Math.PI / 2; // 胶囊默认沿 Y，转到 Z 轴
       m.visible = false;
       this.group.add(m);
       this.pool.push(m);
@@ -33,8 +33,8 @@ export class BulletView {
       const b = bullets[i];
       m.visible = true;
       m.position.set(b.x, 0.6, b.z);
-      // 角度约定：forward = (sin, -cos)，mesh 沿 +Z 建模，rotation.y = -dir + π
-      m.rotation.y = -b.dir + Math.PI;
+      // 角度约定：forward = (sin(dir), -cos(dir))；几何体沿 +Z，rotation.y = π - dir
+      m.rotation.set(0, Math.PI - b.dir, 0);
       // 轻微脉动，像曳光弹
       const s = 1 + 0.15 * Math.sin(time * 40 + b.id);
       m.scale.set(s, s, 1.3 + 0.2 * Math.sin(time * 33 + b.id));
