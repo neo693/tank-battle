@@ -81,7 +81,13 @@ export class InputManager {
       const hit = this.scene.screenToGround(this.mouseNDC.x, this.mouseNDC.y);
       if (hit) {
         this.aim = angleTo(hit.x - this.selfX, hit.z - this.selfZ);
-        this.aimPoint = { x: hit.x, z: hit.z }; // 供准星渲染
+        // 复用对象，避免每帧分配（screenToGround 返回的是 SceneManager 内部复用对象）
+        if (this.aimPoint) {
+          this.aimPoint.x = hit.x;
+          this.aimPoint.z = hit.z;
+        } else {
+          this.aimPoint = { x: hit.x, z: hit.z };
+        }
       }
     }
 

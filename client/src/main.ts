@@ -339,8 +339,9 @@ function frame(nowMs: number) {
   if (mode === 'local' && engine) {
     input.update();
     if (!localEnded) {
-      const me = engine.toRenderState().tanks.find((t) => t.isSelf);
-      if (me && me.alive) input.setSelf(me.x, me.z);
+      // 直接读游戏状态取自机位置（避免为了一帧渲染分配 RenderState）
+      const meT = engine.gs.tanks.get(engine.selfId);
+      if (meT && meT.alive) input.setSelf(meT.x, meT.z);
       // 顿帧：击杀后短暂慢镜头
       const simDt = hitstop > 0 ? dt * 0.15 : dt;
       engine.step(simDt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
@@ -356,7 +357,7 @@ function frame(nowMs: number) {
         store.set({ phase: 'ended' });
       }
     }
-    rs = engine.toRenderState();
+    rs = engine.toRenderState(); // 每帧仅此一次分配
     curRs = rs;
   } else if (mode === 'online') {
     input.update();
@@ -384,8 +385,12 @@ function frame(nowMs: number) {
   environment.update(dt);
   updateOrientationHint();
   syncResultMusic();
+  // 菜单背景静默：半帧率渲染，把 GPU 留给游戏
+  if (mode === 'menu' && (menuTick++ & 1)) return;
   scene.render();
 }
+
+let menuTick = 0;
 
 requestAnimationFrame(frame);
 

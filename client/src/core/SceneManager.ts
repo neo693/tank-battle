@@ -10,10 +10,16 @@ export class SceneManager {
   private shakeOffset = new THREE.Vector3();
   private baseFov = 50;
   private fovPunch = 0;
+  // 屏幕射线拾取复用对象（避免每帧 new 造成 GC 压力）
+  private pickRay = new THREE.Raycaster();
+  private pickNDC = new THREE.Vector2();
+  private pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private pickOut = new THREE.Vector3();
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Retina 屏 2x DPR + MSAA + 软阴影填充量极大，1.5x 肉眼几乎无差别
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 电影级色调映射，提升黄昏氛围质感
@@ -137,13 +143,10 @@ export class SceneManager {
     if (this.shakeOffset.lengthSq() < 0.0001) this.shakeOffset.set(0, 0, 0);
   }
 
-  /** 屏幕 NDC → 地面交点（Y=0 平面） */
+  /** 屏幕 NDC → 地面交点（Y=0 平面）；返回复用对象，勿持有引用 */
   screenToGround(ndcX: number, ndcY: number): THREE.Vector3 | null {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const out = new THREE.Vector3();
-    return ray.ray.intersectPlane(plane, out) ? out : null;
+    this.pickRay.setFromCamera(this.pickNDC.set(ndcX, ndcY), this.camera);
+    return this.pickRay.ray.intersectPlane(this.pickPlane, this.pickOut) ? this.pickOut : null;
   }
 }
 
