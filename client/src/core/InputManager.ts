@@ -16,6 +16,8 @@ export class InputManager {
   private selfX = 0;
   private selfZ = 0;
   private fireQueue = 0; // 松手补炮的剩余生效时间
+  /** 鼠标在地面上的指向点（准星用），触屏模式为 null */
+  aimPoint: { x: number; z: number } | null = null;
   readonly sticks: VirtualSticks;
 
   constructor(private scene: SceneManager, private touchDevice: boolean) {
@@ -77,7 +79,10 @@ export class InputManager {
       this.aim = Math.atan2(rs.x, -rs.y);
     } else {
       const hit = this.scene.screenToGround(this.mouseNDC.x, this.mouseNDC.y);
-      if (hit) this.aim = angleTo(hit.x - this.selfX, hit.z - this.selfZ);
+      if (hit) {
+        this.aim = angleTo(hit.x - this.selfX, hit.z - this.selfZ);
+        this.aimPoint = { x: hit.x, z: hit.z }; // 供准星渲染
+      }
     }
 
     // ---- 开火 ----

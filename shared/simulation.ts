@@ -7,7 +7,7 @@ import {
 } from './constants';
 import { TILE, buildTiles, SPAWN_CELLS } from './mapData';
 import {
-  angleTo, rotateToward, moveTank, cellToWorld, worldToCell, isSolidForTank,
+  angleTo, rotateToward, moveTank, cellToWorld, worldToCell, isSolidForTank, rayBlocked,
 } from './physics';
 import { EMPTY_INPUT } from './protocol';
 import type { Input, GameEvent, DiffKey } from './protocol';
@@ -165,7 +165,7 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
         id: gs.nextBulletId++,
         x: t.x + Math.sin(t.turret) * 1.0,
         z: t.z - Math.cos(t.turret) * 1.0,
-        dir: t.turret,
+        dir: aimAssist(gs, t),
         owner: t.id,
         born: gs.time,
       });
@@ -199,7 +199,7 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
           if (owner && gs.cfg.mode === 'team' && owner.team === t.team) continue;
           if (gs.time < t.protectUntil) continue;
           const d = Math.hypot(t.x - b.x, t.z - b.z);
-          if (d < TANK_R + 0.2) {
+          if (d < TANK_R + 0.35) {
             t.hp -= DMG;
             events.push(['h', t.id]);
             if (t.hp <= 0) {
@@ -249,6 +249,30 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
   }
 
   return events;
+}
+
+/** 轻度瞄准辅助：炮口 8° 锥角内有无阻挡的敌人时，炮弹吸附向敌人（不穿透地形检测，避免打墙） */
+function aimAssist(gs: GameState, t: Tank): number {
+  let best = t.turret;
+  let bestAng = 0.14; // ≈ 8°
+  let bestDist = Infinity;
+  for (const o of gs.tanks.values()) {
+    if (!o.alive || o.id === t.id) continue;
+    if (gs.cfg.mode === 'team' && o.team === t.team) continue;
+    const dx = o.x - t.x;
+    const dz = o.z - t.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 20 || dist >= bestDist) continue;
+    const a = angleTo(dx, dz);
+    const off = Math.abs(((a - t.turret + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (off > bestAng) continue;
+    // 必须有直线视线，避免吸附向墙后的敌人浪费炮弹
+    if (rayBlocked(gs.tiles, t.x, t.z, a, dist).blocked) continue;
+    best = a;
+    bestAng = off;
+    bestDist = dist;
+  }
+  return best;
 }
 
 function applyPickup(gs: GameState, t: Tank, type: number) {

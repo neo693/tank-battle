@@ -13,8 +13,8 @@ export const TANK_R = 0.65;
 export const TANK_SPEED = 4.6;
 /** 车体旋转速度（弧度/秒） */
 export const HULL_ROT = 8;
-/** 炮塔旋转速度（弧度/秒） */
-export const TURRET_ROT = 7;
+/** 炮塔旋转速度（弧度/秒）——调快以保证指向手感 */
+export const TURRET_ROT = 16;
 
 /** 炮弹速度 */
 export const BULLET_SPEED = 13;

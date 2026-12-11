@@ -36,6 +36,7 @@ const net = new NetClient();
 
 const tankViews = new Map<string, TankView>();
 const selfRing = makeSelfRing(scene.scene);
+const aimRing = makeAimRing(scene.scene);
 const knownBullets = new Set<number>();
 let curRs: RenderState | null = null;
 let lastCountdown = 0;
@@ -225,6 +226,17 @@ function clearViews() {
   selfRing.visible = false;
 }
 
+function makeAimRing(parent: THREE.Scene) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.36, 24),
+    new THREE.MeshBasicMaterial({ color: 0xff5544, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  parent.add(ring);
+  return ring;
+}
+
 function makeSelfRing(parent: THREE.Scene) {
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.85, 1.0, 24),
@@ -324,6 +336,11 @@ function frame(nowMs: number) {
     syncViews(rs, now, dt);
     pushHud(rs, now);
   }
+  // PC 准星：鼠标指向的地面位置
+  const showAim = mode !== 'menu' && !isTouch && input.aimPoint !== null;
+  aimRing.visible = showAim;
+  if (showAim && input.aimPoint) aimRing.position.set(input.aimPoint.x, 0.06, input.aimPoint.z);
+
   effects.update(dt);
   updateOrientationHint();
   syncResultMusic();
