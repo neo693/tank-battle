@@ -392,7 +392,10 @@ function frame(nowMs: number) {
 
 let menuTick = 0;
 
-// 性能探针：控制台 __tbStats() 查看 GPU 资源/堆内存是否随时间增长
+// 性能探针：控制台 __tbStats() 查看 GPU 资源/堆内存；__tbStart() 直接开始单机（供自动化测试）
+(window as unknown as Record<string, unknown>).__tbStart = () => {
+  store.actions.startLocal({ name: '探针', botCount: 5, diff: 'normal' } as Parameters<typeof store.actions.startLocal>[0]);
+};
 (window as unknown as Record<string, unknown>).__tbStats = () => {
   const info = scene.renderer.info;
   const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
