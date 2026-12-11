@@ -1,0 +1,19 @@
+{
+  "name": "tank-battle",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": ["client"],
+  "scripts": {
+    "dev": "npm run build && wrangler dev --ip 0.0.0.0",
+    "dev:client": "npm -w client run dev",
+    "build": "npm -w client run build",
+    "deploy": "npm run build && wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json && npm -w client run typecheck"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241205.0",
+    "typescript": "^5.6.3",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,27 @@
+# 硬性工程约束（AI 编程工具必读）
+
+## 坐标系
+- 统一 Y 轴向上，地面严格位于 Y = 0 平面。
+- 坦克模型与炮弹默认正面朝向 -Z 轴；角度约定：`forward = (sin(a), -cos(a))`，`angleTo(dx, dz) = atan2(dx, -dz)`。
+
+## 目录边界
+- `shared/` 必须是纯 TypeScript：禁止导入 `three`、`window`/`document`、任何 Cloudflare 特有 API。前后端 100% 复用。
+- `server/` 只允许 Cloudflare Workers / Durable Objects API。
+- `client/` 才能使用 three 与 DOM API。
+
+## 数值与物理
+- 所有移动、旋转与冷却计算必须基于 `deltaTime`，单帧上限钳制 `Math.min(dt, 0.05)`，防止切后台回来穿墙。
+- 客户端只上报操作意图 `{ mx, mz, aim, f, s }`，严禁上报坐标；位置/命中/扣血全部由服务端 `RoomDO` 权威裁决。
+
+## 网络
+- 20Hz 快照使用短键名（`tk/bl/pk/ev`），坐标与角度保留 2 位小数。
+- 远端实体做 ~100ms 插值；本地玩家做预测 + 误差平滑纠偏。
+
+## 服务端
+- `RoomDO` 空闲判定只统计真人数（`humanCount === 0`）；最后一个真人断开必须立刻停止 20Hz 循环并清理机器人，防止 DO 空转计费。
+
+## 渲染
+- 炮弹与粒子必须对象池复用，禁止高频 new/销毁；静态地形使用 `InstancedMesh`。
+
+## 其他
+- 单文件控制在 300–400 行以内；完成一个子模块并双端验证后立即 `git commit`。
