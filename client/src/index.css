@@ -63,8 +63,6 @@ html,
 body {
   height: 100%;
   overflow: hidden;
-  /* 与 3D 场景天空同色：PWA 安全区/视口偏差露出时不突兀 */
-  background: #22304f;
   color: var(--foreground);
   touch-action: none;
   user-select: none;
@@ -72,6 +70,16 @@ body {
   -webkit-touch-callout: none;
   overscroll-behavior: none;
   font-family: var(--font-sans);
+}
+
+/* 根元素背景会绘制到整个可视画布（含 iOS PWA 布局视口之外的露底区域），
+   用与菜单同款渐变，露底部分与页面无缝衔接 */
+html {
+  background: linear-gradient(135deg, #0a0e18 0%, #101830 55%, #1e1b4b 100%) fixed;
+}
+
+body {
+  background: transparent;
 }
 
 #app {
