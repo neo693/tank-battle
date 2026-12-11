@@ -110,7 +110,7 @@ class Store {
     const feed = [
       ...this.state.feed.filter((f) => now - f.t < 4000),
       { id: ++this.feedSeq, text, t: now },
-    ].slice(-4);
+    ].slice(-2);
     this.set({ feed });
   }
 

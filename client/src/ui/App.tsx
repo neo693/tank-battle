@@ -368,7 +368,7 @@ function WaitingScreen({ s }: { s: AppState }) {
   );
 }
 
-/** 击杀横幅：顶部中间滚动提示（模式徽章下方），4 秒自动消失 */
+/** 击杀横幅：顶部中间滚动提示（模式徽章下方），4 秒自动消失，最多同时显示两条避免遮挡视线 */
 function KillFeed({ s }: { s: AppState }) {
   const [, force] = useState(0);
   useEffect(() => {
@@ -376,7 +376,7 @@ function KillFeed({ s }: { s: AppState }) {
     return () => clearInterval(iv);
   }, []);
   const now = Date.now();
-  const items = s.feed.filter((f) => now - f.t < 4000);
+  const items = s.feed.filter((f) => now - f.t < 4000).slice(-2); // 只留最新两条
   if (items.length === 0) return null;
   return (
     <div className="absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 short:top-2">
