@@ -124,14 +124,18 @@ async function boot() {
 
 // ---------------- 模式切换 ----------------
 
-/** 浏览器主题色跟随场景：菜单深色 ↔ 对局天空色（iOS Safari 会给工具栏染色） */
-function setThemeColor(color: string) {
+/** 浏览器主题色与根底色跟随场景：菜单深色 ↔ 对局天空色 */
+function setThemeColor(color: string, rootBg?: string) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  if (rootBg) {
+    document.documentElement.style.backgroundColor = rootBg;
+    document.body.style.backgroundColor = rootBg;
+  }
 }
 
 function startLocal(cfg: LocalConfig) {
   mode = 'local';
-  setThemeColor('#22304f');
+  setThemeColor('#22304f', '#22304f');
   // 点击手势内尝试全屏沉浸（Android 隐藏导航栏并锁横屏；iOS 不支持则跳过）
   if (isTouch) void toggleFullscreen();
   localEnded = false;
@@ -156,7 +160,7 @@ function startLocal(cfg: LocalConfig) {
 
 function startOnline(roomId: string) {
   mode = 'online';
-  setThemeColor('#22304f');
+  setThemeColor('#22304f', '#22304f');
   if (isTouch) void toggleFullscreen();
   engine = null;
   clearViews();
@@ -191,7 +195,7 @@ function startOnline(roomId: string) {
 
 function leaveToMenu() {
   mode = 'menu';
-  setThemeColor('#0a0e18');
+  setThemeColor('#0a0e18', '#161a3b');
   engine = null;
   clearViews();
   input.setTouchMode(false);
@@ -235,6 +239,19 @@ function handleEvents(events: GameEvent[]) {
       sound.hit();
     } else if (ev[0] === 's') {
       sound.pickup();
+      if (ev[3] === store.get().selfId) {
+        const labels: Record<number, string> = {
+          1: '🔧 维修包 HP +50',
+          2: '🛡️ 护盾 5 秒',
+          3: '⚡ 加速 6 秒',
+          4: '🔥 连射 6 秒',
+        };
+        const msg = { text: labels[ev[2]] ?? '道具', t: Date.now() };
+        store.set({ pickupMsg: msg });
+        window.setTimeout(() => {
+          if (store.get().pickupMsg?.t === msg.t) store.set({ pickupMsg: null });
+        }, 2200);
+      }
     }
   }
 }
@@ -454,7 +471,10 @@ function pushHud(rs: RenderState | null, now: number) {
   const patch: Record<string, unknown> = {};
   if (rs) {
     const self = rs.tanks.find((t) => t.isSelf);
-    if (self) patch.selfHp = self.hp;
+    if (self) {
+      patch.selfHp = self.hp;
+      patch.buffs = { shield: self.protect, speed: self.speedLeft, rapid: self.rapidLeft };
+    }
     patch.scores = rs.tanks.map((t) => ({
       id: t.id, name: t.name, score: t.score, deaths: t.deaths, team: t.team, bot: t.bot,
     }));

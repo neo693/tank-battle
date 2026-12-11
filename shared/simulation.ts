@@ -244,7 +244,7 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
       if (!t.alive) continue;
       if (Math.hypot(t.x - p.x, t.z - p.z) < TANK_R + 0.5) {
         applyPickup(gs, t, p.type);
-        events.push(['s', p.id, p.type]);
+        events.push(['s', p.id, p.type, t.id]);
         gs.pickups.splice(i, 1);
         break;
       }
@@ -297,6 +297,8 @@ export function snapshot(gs: GameState, events: GameEvent[]): {
       t.id, r2n(t.x), r2n(t.z), r2n(t.hull), r2n(t.turret),
       t.hp, t.alive ? 1 : 0, gs.time < t.protectUntil ? 1 : 0,
       t.score, t.team,
+      Math.max(0, Math.ceil(t.speedUntil - gs.time)),
+      Math.max(0, Math.ceil(t.rapidUntil - gs.time)),
     ]);
   }
   const bl: BulletSnap[] = gs.bullets.map((b) => [b.id, r2n(b.x), r2n(b.z), r2n(b.dir)]);

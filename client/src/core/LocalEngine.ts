@@ -49,6 +49,8 @@ export class LocalEngine {
         hull: t.hull, turret: t.turret, hp: t.hp,
         alive: t.alive,
         protect: this.gs.time < t.protectUntil,
+        speedLeft: Math.max(0, Math.ceil(t.speedUntil - this.gs.time)),
+        rapidLeft: Math.max(0, Math.ceil(t.rapidUntil - this.gs.time)),
         team: t.team, score: t.score, deaths: t.deaths,
         isSelf: t.id === this.selfId, bot: t.bot,
       });

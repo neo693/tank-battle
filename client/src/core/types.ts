@@ -9,6 +9,8 @@ export interface RenderTank {
   hp: number;
   alive: boolean;
   protect: boolean;
+  speedLeft: number; // 加速剩余秒数
+  rapidLeft: number; // 连射剩余秒数
   team: number;
   score: number;
   deaths: number;

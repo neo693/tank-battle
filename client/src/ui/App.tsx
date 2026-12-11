@@ -3,6 +3,7 @@ import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import {
   Joystick, Plus, LogIn, Copy, Check, Crown, Bot, LogOut,
   Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw, CircleHelp, Maximize, Minimize,
+  Zap, Flame,
 } from 'lucide-react';
 
 import { store, minimapData, type AppState } from './store';
@@ -28,7 +29,7 @@ function useAppState(): AppState {
 export function App() {
   const s = useAppState();
   return (
-    <div className="pointer-events-none fixed inset-0 z-30">
+    <div id="ui-shell" className="pointer-events-none fixed inset-0 z-30">
       {s.screen === 'menu' && <MenuScreen s={s} />}
       {s.screen === 'waiting' && <WaitingScreen s={s} />}
       {s.screen === 'game' && (
@@ -162,8 +163,8 @@ function MenuScreen({ s }: { s: AppState }) {
   const saveName = () => store.setName(name.trim() || '玩家');
 
   return (
-    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
-      <div className="absolute top-3 right-3 z-10 short:top-2 short:right-2">
+    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#161a3b] bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
+      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 short:top-2 short:right-2">
         <HelpButton />
       </div>
       <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl short:w-[min(760px,97vw)] short:p-4 short:grid short:grid-cols-2 short:gap-5 short:items-start">
@@ -292,7 +293,7 @@ function WaitingScreen({ s }: { s: AppState }) {
   };
 
   return (
-    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
+    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#161a3b] bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
       <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl short:grid short:w-[min(700px,97vw)] short:grid-cols-[1fr_1.3fr] short:gap-5 short:items-start short:p-4">
         <div className="mb-5 text-center short:mb-0">
           <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">房间码</p>
@@ -505,6 +506,33 @@ function ScoreBoard({ s }: { s: AppState }) {
   );
 }
 
+function BuffBadges({ s }: { s: AppState }) {
+  const b = s.buffs;
+  if (!b.shield && b.speed <= 0 && b.rapid <= 0) return null;
+  return (
+    <div
+      className="absolute bottom-14 left-4 flex flex-col items-start gap-1"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+    >
+      {b.shield && (
+        <span className="flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/25 px-2 py-0.5 text-xs font-bold text-sky-300 backdrop-blur-sm">
+          <Shield className="size-3.5" /> 护盾
+        </span>
+      )}
+      {b.speed > 0 && (
+        <span className="flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/25 px-2 py-0.5 text-xs font-bold text-amber-300 backdrop-blur-sm">
+          <Zap className="size-3.5" /> 加速 {b.speed}s
+        </span>
+      )}
+      {b.rapid > 0 && (
+        <span className="flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/25 px-2 py-0.5 text-xs font-bold text-rose-300 backdrop-blur-sm">
+          <Flame className="size-3.5" /> 连射 {b.rapid}s
+        </span>
+      )}
+    </div>
+  );
+}
+
 function GameHud({ s }: { s: AppState }) {
   const sorted = [...s.scores].sort((a, b) => b.score - a.score);
   const hpColor =
@@ -549,14 +577,23 @@ function GameHud({ s }: { s: AppState }) {
         <Progress value={Math.max(0, s.selfHp)} indicatorClassName={hpColor} className="w-40 border border-white/15 bg-black/50" />
       </div>
 
+      {/* 左下：增益状态（拾取道具后的护盾/加速/连射） */}
+      <BuffBadges s={s} />
+
       {/* 右下：全屏 + 帮助（避让安全区） */}
       <div
         className="absolute right-3 bottom-3 flex items-center gap-2"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
       >
         {IS_TOUCH && FS_SUPPORTED && <FullscreenButton />}
-        <HelpButton />
       </div>
+
+      {/* 道具拾取提示（短暂显示后自动消失） */}
+      {s.pickupMsg && (
+        <div className="pointer-events-none absolute top-[22%] left-1/2 -translate-x-1/2 animate-pulse rounded-full border border-white/15 bg-slate-950/75 px-4 py-1.5 text-sm font-bold text-amber-200 backdrop-blur-md">
+          {s.pickupMsg.text}
+        </div>
+      )}
 
       {/* 倒计时 */}
       {s.countdown > 0 && (

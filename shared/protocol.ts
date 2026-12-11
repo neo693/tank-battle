@@ -64,8 +64,8 @@ export interface PlayerInfo {
 }
 
 // 快照短键名：坐标与角度保留 2 位小数
-export type TankSnap = [string, number, number, number, number, number, 0 | 1, 0 | 1, number, number];
-// [id, x, z, hull, turret, hp, alive, protect, score, team]
+export type TankSnap = [string, number, number, number, number, number, 0 | 1, 0 | 1, number, number, number, number];
+// [id, x, z, hull, turret, hp, alive, protect, score, team, speedLeft, rapidLeft]（后两项为增益剩余秒数，取整）
 export type BulletSnap = [number, number, number, number];
 export type PickupSnap = [number, number, number, number];
 
@@ -73,4 +73,4 @@ export type GameEvent =
   | ['k', string, string] // 击杀：受害者, 击杀者
   | ['w', number] // 砖墙销毁：格子 index
   | ['h', string] // 坦克受击：id
-  | ['s', number, number]; // 道具拾取：pickupId, type
+  | ['s', number, number, string]; // 道具拾取：pickupId, type, 拾取者 id

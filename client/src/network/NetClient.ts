@@ -154,7 +154,7 @@ export class NetClient {
     const predictFor = Math.min(0.15, Math.max(0, now - latest.rt));
 
     for (const sb of b.tk) {
-      const [id, x, z, hull, turret, hp, alive, protect, score, team] = sb;
+      const [id, x, z, hull, turret, hp, alive, protect, score, team, spd, rpd] = sb;
       const sa = a.tk.find((s) => s[0] === id);
       let rx = x;
       let rz = z;
@@ -202,7 +202,7 @@ export class NetClient {
       const p = meta.get(id);
       rs.tanks.push({
         id, name: p?.name ?? '?', x: rx, z: rz, hull: rh, turret: rt,
-        hp, alive: !!alive, protect: !!protect, team,
+        hp, alive: !!alive, protect: !!protect, speedLeft: spd, rapidLeft: rpd, team,
         score, deaths: p?.deaths ?? 0, isSelf, bot: !!p?.bot,
       });
     }

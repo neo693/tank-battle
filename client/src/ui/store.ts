@@ -18,6 +18,17 @@ export interface KillFeedItem {
   t: number; // 创建时间戳 ms
 }
 
+export interface PickupMsg {
+  text: string;
+  t: number; // 创建时间戳 ms
+}
+
+export interface BuffState {
+  shield: boolean;
+  speed: number; // 剩余秒数
+  rapid: number; // 剩余秒数
+}
+
 export interface AppState {
   screen: Screen;
   mode: 'local' | 'online';
@@ -35,7 +46,9 @@ export interface AppState {
   ping: number;
   selfHp: number;
   selfAlive: boolean;
+  buffs: BuffState;
   feed: KillFeedItem[];
+  pickupMsg: PickupMsg | null; // 自己拾取道具的提示（短暂显示）
   winner: string;
 }
 
@@ -69,7 +82,9 @@ class Store {
     ping: 0,
     selfHp: 100,
     selfAlive: true,
+    buffs: { shield: false, speed: 0, rapid: 0 },
     feed: [],
+    pickupMsg: null,
     winner: '',
   };
   private listeners = new Set<Listener>();
