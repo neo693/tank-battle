@@ -15,6 +15,7 @@ import { Effects } from './render/Effects';
 import { BulletView } from './render/BulletView';
 import { Environment } from './render/Environment';
 import { App } from './ui/App';
+import { toggleFullscreen } from './ui/fullscreen';
 import { store, minimapData } from './ui/store';
 import type { RenderState } from './core/types';
 import type { GameEvent } from '../../shared/protocol';
@@ -121,6 +122,8 @@ async function boot() {
 
 function startLocal(cfg: LocalConfig) {
   mode = 'local';
+  // 点击手势内尝试全屏沉浸（Android 隐藏导航栏并锁横屏；iOS 不支持则跳过）
+  if (isTouch) void toggleFullscreen();
   localEnded = false;
   lastLocalCfg = cfg;
   engine = new LocalEngine(cfg);
@@ -143,6 +146,7 @@ function startLocal(cfg: LocalConfig) {
 
 function startOnline(roomId: string) {
   mode = 'online';
+  if (isTouch) void toggleFullscreen();
   engine = null;
   clearViews();
   input.setTouchMode(false);

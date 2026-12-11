@@ -2,7 +2,7 @@
 import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import {
   Joystick, Plus, LogIn, Copy, Check, Crown, Bot, LogOut,
-  Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw, CircleHelp,
+  Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw, CircleHelp, Maximize, Minimize,
 } from 'lucide-react';
 
 import { store, minimapData, type AppState } from './store';
@@ -18,6 +18,7 @@ import {
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from './components/ui/dialog';
+import { isFullscreen, toggleFullscreen } from './fullscreen';
 import type { DiffKey } from '../../../shared/protocol';
 
 function useAppState(): AppState {
@@ -58,6 +59,30 @@ function HelpButton({ className }: { className?: string }) {
       </button>
       <HelpDialog open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+/** 全屏切换按钮：仅触屏显示，监听 fullscreenchange 同步图标 */
+function FullscreenButton() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const sync = () => force((n) => n + 1);
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+  }, []);
+  const fs = isFullscreen();
+  return (
+    <button
+      aria-label={fs ? '退出全屏' : '全屏'}
+      onClick={() => void toggleFullscreen()}
+      className="ui-block pointer-events-auto cursor-pointer rounded-full border border-white/15 bg-background/70 p-2 text-muted-foreground shadow-lg shadow-black/30 backdrop-blur-md transition-colors hover:bg-accent hover:text-foreground"
+    >
+      {fs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
+    </button>
   );
 }
 
@@ -516,8 +541,9 @@ function GameHud({ s }: { s: AppState }) {
         <Progress value={Math.max(0, s.selfHp)} indicatorClassName={hpColor} className="w-40 border border-white/15 bg-black/50" />
       </div>
 
-      {/* 右下：帮助 */}
-      <div className="absolute right-3 bottom-3">
+      {/* 右下：全屏 + 帮助 */}
+      <div className="absolute right-3 bottom-3 flex items-center gap-2">
+        {IS_TOUCH && <FullscreenButton />}
         <HelpButton />
       </div>
 
