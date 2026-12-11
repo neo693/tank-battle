@@ -259,7 +259,7 @@ function WaitingScreen({ s }: { s: AppState }) {
   );
 }
 
-/** 击杀横幅：左上角滚动提示，4 秒自动消失 */
+/** 击杀横幅：顶部中间滚动提示（模式徽章下方），4 秒自动消失 */
 function KillFeed({ s }: { s: AppState }) {
   const [, force] = useState(0);
   useEffect(() => {
@@ -270,11 +270,11 @@ function KillFeed({ s }: { s: AppState }) {
   const items = s.feed.filter((f) => now - f.t < 4000);
   if (items.length === 0) return null;
   return (
-    <div className="absolute top-3 left-3 space-y-1.5">
+    <div className="absolute top-16 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 short:top-12">
       {items.map((f) => (
         <div
           key={f.id}
-          className="rounded-lg border border-white/10 bg-background/70 px-3 py-1.5 text-xs backdrop-blur-md"
+          className="rounded-full border border-white/10 bg-background/70 px-4 py-1 text-xs whitespace-nowrap backdrop-blur-md"
           style={{ opacity: Math.max(0.25, 1 - (now - f.t) / 4000) }}
         >
           💥 {f.text}
@@ -409,10 +409,14 @@ function GameHud({ s }: { s: AppState }) {
 
   return (
     <>
-      {/* 右上角：排行榜 + 小地图纵列 */}
-      <div className="absolute top-3 right-3 flex w-44 flex-col gap-2">
-        <ScoreBoard s={s} />
+      {/* 左上角：小地图 */}
+      <div className="absolute top-3 left-3 w-32">
         <Minimap />
+      </div>
+
+      {/* 右上角：排行榜 */}
+      <div className="absolute top-3 right-3 w-44">
+        <ScoreBoard s={s} />
       </div>
 
       {/* 死亡观战提示 */}
