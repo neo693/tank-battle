@@ -23,14 +23,15 @@ import { TILE } from '../../shared/mapData';
 import { grassCovered } from '../../shared/physics';
 
 const app = document.getElementById('app')!;
-const scene = new SceneManager(app);
-const effects = new Effects(scene.scene);
-const mapView = new MapView(scene.scene);
-const bulletView = new BulletView(scene.scene);
-const environment = new Environment(scene.scene);
+// 重量级对象在 boot() 分阶段创建，期间启动屏进度条可正常渲染
+let scene: SceneManager;
+let effects: Effects;
+let mapView: MapView;
+let bulletView: BulletView;
+let environment: Environment;
 const sound = new SoundManager();
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-const input = new InputManager(scene, isTouch);
+let input: InputManager;
 
 type Mode = 'menu' | 'local' | 'online';
 let mode: Mode = 'menu';
@@ -39,8 +40,8 @@ let localEnded = false;
 const net = new NetClient();
 
 const tankViews = new Map<string, TankView>();
-const selfRing = makeSelfRing(scene.scene);
-const aimRing = makeAimRing(scene.scene);
+let selfRing: THREE.Mesh;
+let aimRing: THREE.Mesh;
 const knownBullets = new Set<number>();
 // 草丛隐身：客户端侧追踪敌方坦克的移动轨迹与开火时刻（RenderBullet 无 owner，用出膛位置归属）
 const lastFireClient = new Map<string, number>();
@@ -53,8 +54,6 @@ let hitstop = 0; // 击杀顿帧计时
 let currentTiles: Uint8Array | null = null;
 
 // ---------------- React UI 挂载与动作绑定 ----------------
-
-createRoot(document.getElementById('ui')!).render(createElement(App));
 
 store.actions.startLocal = (cfg) => {
   sound.unlock();
@@ -77,8 +76,40 @@ store.actions.restart = () => {
 };
 store.startLobby();
 
-// 邀请链接自动解析：/?room=XXXX
-{
+// ---------------- 分阶段启动（启动屏进度条） ----------------
+
+type Splash = { __tbProgress?: (p: number, m: string) => void; __tbFinish?: () => void };
+const splash = window as unknown as Splash;
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+async function boot() {
+  splash.__tbProgress?.(25, '初始化渲染器…');
+  await nextFrame();
+  scene = new SceneManager(app);
+  effects = new Effects(scene.scene);
+  mapView = new MapView(scene.scene);
+  bulletView = new BulletView(scene.scene);
+  input = new InputManager(scene, isTouch);
+
+  splash.__tbProgress?.(55, '生成战场环境…');
+  await nextFrame();
+  environment = new Environment(scene.scene);
+  selfRing = makeSelfRing(scene.scene);
+  aimRing = makeAimRing(scene.scene);
+
+  splash.__tbProgress?.(75, '构建界面…');
+  await nextFrame();
+  createRoot(document.getElementById('ui')!).render(createElement(App));
+
+  splash.__tbProgress?.(90, '预热着色器…');
+  await nextFrame();
+  scene.render(); // 首帧预编译着色器，避免开局第一刀卡顿
+
+  splash.__tbProgress?.(100, '准备就绪');
+  splash.__tbFinish?.();
+  requestAnimationFrame(frame);
+
+  // 邀请链接自动解析：/?room=XXXX
   const code = new URLSearchParams(location.search).get('room');
   if (code) {
     store.setName(store.get().name || '玩家');
@@ -495,7 +526,7 @@ let menuTick = 0;
   };
 };
 
-requestAnimationFrame(frame);
+boot();
 
 // 首次任意点击解锁音频
 window.addEventListener('pointerdown', () => sound.unlock(), { once: true });

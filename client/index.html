@@ -7,14 +7,79 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
   />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪖</text></svg>" />
   <title>3D 坦克大战</title>
   <style>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪖</text></svg>" />
+    /* 启动屏：不依赖任何 JS 包，首字节即渲染 */
+    #tb-splash {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #0a0e18, #101830 60%, #1e1b4b);
+      transition: opacity 0.5s ease;
+    }
+    #tb-splash.done { opacity: 0; pointer-events: none; }
+    #tb-splash .logo { font-size: 56px; margin-bottom: 10px; animation: tb-bob 1.2s ease-in-out infinite; }
+    @keyframes tb-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    #tb-splash h1 {
+      margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 0.05em;
+      background: linear-gradient(90deg, #fcd34d, #fb923c, #fb7185);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    #tb-bar-wrap {
+      width: min(320px, 70vw); height: 6px; margin-top: 22px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden;
+    }
+    #tb-bar {
+      width: 0%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #fbbf24, #fb7185);
+    }
+    #tb-msg { margin-top: 10px; font-size: 12px; color: #94a3b8; }
   </style>
 </head>
 <body>
+  <div id="tb-splash">
+    <div class="logo">🪖</div>
+    <h1>3D 坦克大战</h1>
+    <div id="tb-bar-wrap"><div id="tb-bar"></div></div>
+    <div id="tb-msg">正在加载资源…</div>
+  </div>
   <div id="app"></div>
   <div id="ui"></div>
+  <script>
+    // 启动屏进度：目标值由 main.ts 各初始化阶段推进，这里做平滑追赶动画
+    (function () {
+      var bar = document.getElementById('tb-bar');
+      var msg = document.getElementById('tb-msg');
+      var splash = document.getElementById('tb-splash');
+      var cur = 0;
+      var target = 8;
+      function tick() {
+        if (cur < target) {
+          cur = Math.min(target, cur + Math.max(0.3, (target - cur) * 0.1));
+          bar.style.width = cur + '%';
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+      window.__tbProgress = function (p, m) {
+        target = Math.max(target, p);
+        if (m) msg.textContent = m;
+      };
+      window.__tbFinish = function () {
+        target = 100;
+        msg.textContent = '准备就绪';
+        var iv = setInterval(function () {
+          if (cur >= 99.5) {
+            clearInterval(iv);
+            setTimeout(function () {
+              splash.classList.add('done');
+              setTimeout(function () { splash.remove(); }, 600);
+            }, 250);
+          }
+        }, 50);
+      };
+    })();
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

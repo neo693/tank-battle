@@ -18,5 +18,15 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2020',
+    rollupOptions: {
+      output: {
+        // three/react 体积大且稳定，单独分包后业务代码迭代不会使用户重新下载它们
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('three')) return 'three';
+          if (id.includes('/react') || id.includes('/scheduler')) return 'react';
+        },
+      },
+    },
   },
 });
