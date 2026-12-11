@@ -2,6 +2,16 @@ name = "tank-battle"
 main = "server/index.ts"
 compatibility_date = "2024-12-01"
 
+routes = [
+  { pattern = "tankbattle.capytrade.win", custom_domain = true }
+]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
 # 静态资源：Vite 构建产物（client/dist）
 [assets]
 directory = "./client/dist"
@@ -18,4 +28,4 @@ class_name = "RoomDO"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["LobbyDO", "RoomDO"]
+new_sqlite_classes = ["LobbyDO", "RoomDO"]
