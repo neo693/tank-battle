@@ -119,8 +119,9 @@ export class Effects {
     t.mesh.visible = true;
     t.mesh.position.set(x, 0.02, z);
     t.mesh.rotation.z = -hull;
-    (t.mesh.material as THREE.MeshBasicMaterial).opacity = 0.28;
-    t.life = 2.2;
+    (t.mesh.material as THREE.MeshBasicMaterial).opacity = 0.3;
+    // 寿命 ≈ 车长（~1.4 单位）的可见时长，痕迹不拖尾
+    t.life = 0.35;
   }
 
   update(dt: number) {
@@ -135,7 +136,7 @@ export class Effects {
         mat.opacity = 0;
         this.trackFree.push(t);
       } else {
-        mat.opacity = 0.28 * Math.min(1, t.life / 0.8);
+        mat.opacity = 0.3 * Math.min(1, t.life / 0.15);
       }
     }
     for (const p of this.pool) {
