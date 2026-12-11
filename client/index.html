@@ -24,6 +24,33 @@
     }
     #app { position: fixed; inset: 0; }
     canvas { display: block; }
+    button {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 15px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active { background: rgba(255,255,255,0.25); }
+    button.primary {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      font-weight: 600;
+    }
+    input, select {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    input::placeholder { color: rgba(255,255,255,0.4); }
+    select option { background: #1e2a42; }
   </style>
 </head>
 <body>

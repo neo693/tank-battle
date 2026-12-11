@@ -1,0 +1,92 @@
+// 统一输入抽象：屏蔽 PC 键鼠与手机触屏差异，输出 moveDir / aimAngle / firing
+import * as THREE from 'three';
+import { angleTo } from '../../../shared/physics';
+import { VirtualSticks } from '../ui/VirtualSticks';
+import type { SceneManager } from './SceneManager';
+
+export class InputManager {
+  moveX = 0;
+  moveZ = 0;
+  aim = 0;
+  firing = false;
+
+  private keys = new Set<string>();
+  private mouseNDC = new THREE.Vector2();
+  private mouseDown = false;
+  private selfX = 0;
+  private selfZ = 0;
+  private fireQueue = 0; // 松手补炮的剩余生效时间
+  readonly sticks: VirtualSticks;
+
+  constructor(private scene: SceneManager, private touchDevice: boolean) {
+    this.sticks = new VirtualSticks(document.body);
+
+    window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (e.code === 'Space') e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+
+    window.addEventListener('mousemove', (e) => {
+      this.mouseNDC.set(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+    });
+    window.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && !(e.target as HTMLElement).closest('button, input, .ui-block')) {
+        this.mouseDown = true;
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouseDown = false;
+    });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  setTouchMode(v: boolean) {
+    this.sticks.setVisible(v);
+  }
+
+  setSelf(x: number, z: number) {
+    this.selfX = x;
+    this.selfZ = z;
+  }
+
+  /** 每帧调用，产出统一输入 */
+  update(): void {
+    // ---- 移动 ----
+    let mx = 0;
+    let mz = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) mz -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) mz += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
+    const ls = this.sticks.left;
+    if (ls.active && ls.mag > 0.15) { mx = ls.x; mz = ls.y; }
+    const m = Math.hypot(mx, mz);
+    if (m > 1) { mx /= m; mz /= m; }
+    this.moveX = mx;
+    this.moveZ = mz;
+
+    // ---- 瞄准 ----
+    const rs = this.sticks.right;
+    if (rs.active && rs.mag > 0.2) {
+      // 触屏：摇杆方向即炮口方向（屏幕上方 = 世界 -Z）
+      this.aim = Math.atan2(rs.x, -rs.y);
+    } else {
+      const hit = this.scene.screenToGround(this.mouseNDC.x, this.mouseNDC.y);
+      if (hit) this.aim = angleTo(hit.x - this.selfX, hit.z - this.selfZ);
+    }
+
+    // ---- 开火 ----
+    this.fireQueue = Math.max(0, this.fireQueue - 1 / 60);
+    if (this.sticks.releaseFire) {
+      this.fireQueue = 0.2;
+      this.sticks.releaseFire = false;
+    }
+    const stickFire = rs.active && rs.mag > 0.9;
+    this.firing = this.mouseDown || this.keys.has('Space') || stickFire || this.fireQueue > 0;
+  }
+}
