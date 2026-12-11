@@ -297,7 +297,9 @@ function syncViews(rs: RenderState, time: number, dt: number) {
     v.update(t, dt, time, vis);
     if (t.isSelf) {
       selfRing.visible = true;
-      selfRing.position.set(t.x, 0.03, t.z);
+      selfRing.position.set(t.x, 0.16, t.z); // 高于草丛底板，躲草里也能看到自己
+      selfRing.scale.setScalar(1 + Math.sin(time * 4) * 0.08); // 呼吸脉动
+      (selfRing.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(time * 4) * 0.2;
       input.setSelf(t.x, t.z);
     }
   }
@@ -347,9 +349,10 @@ function makeAimRing(parent: THREE.Scene) {
 }
 
 function makeSelfRing(parent: THREE.Scene) {
+  // 自身定位环：加大加亮 + 主循环里脉动，确保混乱战场中一眼找到自己
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.85, 1.0, 24),
-    new THREE.MeshBasicMaterial({ color: 0x7CFC00, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+    new THREE.RingGeometry(1.15, 1.45, 48),
+    new THREE.MeshBasicMaterial({ color: 0x7CFC00, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
   );
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
