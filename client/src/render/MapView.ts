@@ -8,6 +8,23 @@ import type { RenderPickup } from '../core/types';
 const PICKUP_COLORS = [0xffffff, 0x6ee76e, 0x66ccff, 0xffd24a, 0xff7ad9];
 const windUniform = { value: 0 };
 
+/** 道具光晕贴图（径向渐变，所有道具共享） */
+let glowTex: THREE.Texture | null = null;
+function getGlowTex(): THREE.Texture {
+  if (glowTex) return glowTex;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.25)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(cv);
+  return glowTex;
+}
+
 /** 倒角立方体：底面在 y=0，XZ 居中 */
 function beveledBoxGeo(w: number, h: number, d: number, b = 0.09): THREE.BufferGeometry {
   const s = new THREE.Shape();
@@ -178,18 +195,31 @@ export class MapView {
       if (!g) {
         g = new THREE.Group();
         const color = PICKUP_COLORS[p.type] ?? 0xffffff;
+        // 不受光照影响的自发光本体（暗色地图上也醒目）
         const core = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.38),
-          new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.5 })
+          new THREE.MeshBasicMaterial({ color })
         );
         core.position.y = 0.75;
-        g.add(core);
+        // additive 光晕 billboard，脉动呼吸
+        const glow = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: getGlowTex(), color, transparent: true,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+          })
+        );
+        glow.position.y = 0.75;
+        g.add(core, glow);
         this.pickupGroup.add(g);
         this.pickupMeshes.set(p.id, g);
       }
-      const core = g.children[0];
-      core.position.y = 0.75 + Math.sin(time * 3 + p.id) * 0.12;
-
+      const core = g.children[0] as THREE.Mesh;
+      const glow = g.children[1] as THREE.Sprite;
+      const bob = 0.75 + Math.sin(time * 3 + p.id) * 0.12;
+      core.position.y = bob;
+      glow.position.y = bob;
+      const pulse = 1.6 + 0.35 * Math.sin(time * 4 + p.id);
+      glow.scale.set(pulse, pulse, 1);
       core.rotation.y = time * 2;
       g.position.set(p.x, 0, p.z);
     }
@@ -197,11 +227,11 @@ export class MapView {
       if (!seen.has(id)) {
         this.pickupGroup.remove(g);
         g.traverse((o) => {
-          if (o instanceof THREE.Mesh) {
-            o.geometry.dispose();
+          if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
+            if (o instanceof THREE.Mesh) o.geometry.dispose();
             const m = o.material;
             if (Array.isArray(m)) m.forEach((x) => x.dispose());
-            else m.dispose();
+            else m.dispose(); // 共享的 glowTex 不在此列，永不 dispose
           }
         });
         this.pickupMeshes.delete(id);
