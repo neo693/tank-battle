@@ -12,6 +12,7 @@ import { NetClient } from './network/NetClient';
 import { TankView, TEAM_COLORS } from './render/TankView';
 import { MapView } from './render/MapView';
 import { Effects } from './render/Effects';
+import { BulletView } from './render/BulletView';
 import { App } from './ui/App';
 import { store } from './ui/store';
 import type { RenderState } from './core/types';
@@ -22,6 +23,7 @@ const app = document.getElementById('app')!;
 const scene = new SceneManager(app);
 const effects = new Effects(scene.scene);
 const mapView = new MapView(scene.scene);
+const bulletView = new BulletView(scene.scene);
 const sound = new SoundManager();
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const input = new InputManager(scene, isTouch);
@@ -201,6 +203,7 @@ function syncViews(rs: RenderState, time: number, dt: number) {
     }
   }
   mapView.syncPickups(rs.pickups, time);
+  bulletView.update(rs.bullets, time);
   handleNewBullets(rs);
 }
 
