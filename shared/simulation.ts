@@ -32,6 +32,7 @@ export interface Tank {
   speedUntil: number;
   rapidUntil: number;
   lmX: number; lmZ: number; // 最近移动方向（供 AI 提前量）
+  lastIn: Input; // 机器人降频决策间的保持输入
   brain?: BotBrain;
 }
 
@@ -79,7 +80,7 @@ export function addPlayer(gs: GameState, id: string, name: string, team: number)
     hp: MAX_HP, alive: true,
     respawnAt: 0, protectUntil: gs.time + PROTECT,
     fireCd: 0, score: 0, deaths: 0,
-    speedUntil: 0, rapidUntil: 0, lmX: 0, lmZ: 0,
+    speedUntil: 0, rapidUntil: 0, lmX: 0, lmZ: 0, lastIn: { ...EMPTY_INPUT },
   };
   gs.tanks.set(id, tank);
   return tank;
@@ -127,11 +128,14 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
       continue;
     }
     // ---- 输入（真人 or 机器人降频决策） ----
-    let inp: Input = EMPTY_INPUT;
+    let inp: Input;
     if (t.bot && t.brain) {
       if (gs.time >= t.brain.next) {
         inp = botThink(gs, t, t.brain);
+        t.lastIn = inp;
         t.brain.next = gs.time + 0.2 + Math.random() * 0.05;
+      } else {
+        inp = t.lastIn; // 降频思考期间保持上次指令
       }
     } else {
       inp = inputs.get(t.id) ?? EMPTY_INPUT;
@@ -169,7 +173,7 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
   }
 
   // ---- 炮弹推进（2 段子步进防穿透） ----
-  const dead: Bullet[] = [];
+  const keep: Bullet[] = [];
   for (const b of gs.bullets) {
     let killed = gs.time - b.born > BULLET_LIFE;
     for (let s = 0; s < 2 && !killed; s++) {
@@ -211,9 +215,9 @@ export function stepGame(gs: GameState, dtRaw: number, inputs: Map<string, Input
         }
       }
     }
-    if (!killed) dead.push(b);
+    if (!killed) keep.push(b);
   }
-  gs.bullets = gs.bullets.filter((b) => !dead.includes(b));
+  gs.bullets = keep;
 
   // ---- 道具 ----
   gs.pickupTimer -= dt;
