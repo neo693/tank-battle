@@ -1,5 +1,7 @@
-// 入口：主循环、模式切换（本地单人 / 联机）、事件驱动的特效与音效
+// 入口：主循环、模式切换（本地单人 / 联机）、事件驱动特效；UI 由 React + shadcn 渲染
 import * as THREE from 'three';
+import { createRoot } from 'react-dom/client';
+import { createElement } from 'react';
 import './index.css';
 import { SceneManager } from './core/SceneManager';
 import { InputManager } from './core/InputManager';
@@ -10,24 +12,24 @@ import { NetClient } from './network/NetClient';
 import { TankView, TEAM_COLORS } from './render/TankView';
 import { MapView } from './render/MapView';
 import { Effects } from './render/Effects';
-import { LobbyUI } from './ui/LobbyUI';
-import { HUD } from './ui/HUD';
-import type { RenderState, RenderTank } from './core/types';
+import { App } from './ui/App';
+import { store } from './ui/store';
+import type { RenderState } from './core/types';
 import type { GameEvent } from '../../shared/protocol';
+import { SCORE_LIMIT } from '../../shared/constants';
 
 const app = document.getElementById('app')!;
 const scene = new SceneManager(app);
 const effects = new Effects(scene.scene);
 const mapView = new MapView(scene.scene);
 const sound = new SoundManager();
-const hud = new HUD(app);
-const lobby = new LobbyUI(app);
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const input = new InputManager(scene, isTouch);
 
 type Mode = 'menu' | 'local' | 'online';
 let mode: Mode = 'menu';
 let engine: LocalEngine | null = null;
+let localEnded = false;
 const net = new NetClient();
 
 const tankViews = new Map<string, TankView>();
@@ -35,73 +37,88 @@ const selfRing = makeSelfRing(scene.scene);
 const knownBullets = new Set<number>();
 let curRs: RenderState | null = null;
 let lastCountdown = 0;
-let landscapeHint: HTMLDivElement | null = null;
+let lastHudPush = 0;
+let lastLocalCfg: LocalConfig | null = null;
 
-// ---------------- 模式切换 ----------------
+// ---------------- React UI 挂载与动作绑定 ----------------
 
-lobby.onStartLocal = (cfg) => {
+createRoot(document.getElementById('ui')!).render(createElement(App));
+
+store.actions.startLocal = (cfg) => {
   sound.unlock();
   startLocal({ ...cfg, mode: 'ffa' });
 };
-
-lobby.onJoinRoom = (roomId) => {
+store.actions.joinRoom = (roomId) => {
   sound.unlock();
   startOnline(roomId);
 };
-
-lobby.onLeave = () => {
+store.actions.leave = () => {
   net.close();
   leaveToMenu();
 };
-
-lobby.onReady = (v) => net.send({ t: 'ready', v: v ? 1 : 0 });
-lobby.onCfg = (msg) => net.send({ t: 'cfg', ...msg });
-lobby.onStart = () => net.send({ t: 'start' });
-
-hud.onRestart = () => {
+store.actions.ready = (v) => net.send({ t: 'ready', v: v ? 1 : 0 });
+store.actions.cfg = (msg) => net.send({ t: 'cfg', ...msg });
+store.actions.start = () => net.send({ t: 'start' });
+store.actions.restart = () => {
   if (mode === 'online') net.send({ t: 'restart' });
   else if (mode === 'local' && lastLocalCfg) startLocal(lastLocalCfg);
 };
-hud.onLeave = () => {
-  net.close();
-  leaveToMenu();
-};
+store.startLobby();
 
-let lastLocalCfg: LocalConfig | null = null;
+// 邀请链接自动解析：/?room=XXXX
+{
+  const code = new URLSearchParams(location.search).get('room');
+  if (code) {
+    store.setName(store.get().name || '玩家');
+    store.joinByCode(code.toUpperCase());
+  }
+}
+
+// ---------------- 模式切换 ----------------
 
 function startLocal(cfg: LocalConfig) {
   mode = 'local';
+  localEnded = false;
   lastLocalCfg = cfg;
   engine = new LocalEngine(cfg);
   mapView.build(Array.from(engine.gs.tiles));
   clearViews();
-  lobby.showMenu(false);
-  hud.show(true);
   input.setTouchMode(isTouch);
+  store.set({
+    screen: 'game',
+    mode: 'local',
+    phase: 'playing',
+    selfId: engine.selfId,
+    cfg: { mode: cfg.mode, diff: cfg.diff, scoreLimit: SCORE_LIMIT },
+    countdown: 0,
+    status: '',
+    winner: '',
+  });
 }
 
 function startOnline(roomId: string) {
   mode = 'online';
   engine = null;
   clearViews();
-  lobby.showRoom(true);
-  lobby.setStatus('连接中…');
-  hud.show(false);
   input.setTouchMode(false);
   const name = localStorage.getItem('tb-name') ?? '玩家';
   net.connect(roomId, name);
-  net.onStatus = (text) => lobby.setStatus(text);
+  net.onStatus = (text) => store.set({ status: text });
   net.onRoom = (msg) => {
     if (msg.tiles.length) mapView.build(msg.tiles);
+    store.set({
+      screen: msg.phase === 'waiting' ? 'waiting' : 'game',
+      mode: 'online',
+      phase: msg.phase,
+      players: msg.players,
+      owner: msg.owner,
+      cfg: msg.cfg,
+      countdown: msg.count ?? 0,
+      selfId: net.pid,
+    });
     if (msg.phase === 'waiting') {
-      lobby.showRoom(true);
-      hud.show(false);
       input.setTouchMode(false);
-      lobby.updateRoom(net.roomId, msg.phase, msg.players, msg.owner, msg.cfg, net.pid);
     } else {
-      // countdown / playing / ended：隐藏大厅层，展示游戏
-      lobby.showRoom(false);
-      hud.show(true);
       input.setTouchMode(isTouch);
     }
   };
@@ -112,9 +129,8 @@ function leaveToMenu() {
   mode = 'menu';
   engine = null;
   clearViews();
-  hud.show(false);
   input.setTouchMode(false);
-  lobby.showMenu(true);
+  store.set({ screen: 'menu', status: '' });
 }
 
 // ---------------- 事件 → 特效/音效 ----------------
@@ -211,6 +227,8 @@ function makeSelfRing(parent: THREE.Scene) {
 
 // ---------------- 竖屏提示 ----------------
 
+let landscapeHint: HTMLDivElement | null = null;
+
 function updateOrientationHint() {
   const portrait = window.innerHeight > window.innerWidth;
   if (isTouch && mode !== 'menu' && portrait) {
@@ -227,60 +245,73 @@ function updateOrientationHint() {
   }
 }
 
+// ---------------- HUD 数据推送（10Hz 节流） ----------------
+
+function pushHud(rs: RenderState | null, now: number) {
+  if (now - lastHudPush < 0.1) return;
+  lastHudPush = now;
+  const patch: Record<string, unknown> = {};
+  if (rs) {
+    const self = rs.tanks.find((t) => t.isSelf);
+    if (self) patch.selfHp = self.hp;
+    patch.scores = rs.tanks.map((t) => ({
+      id: t.id, name: t.name, score: t.score, deaths: t.deaths, team: t.team, bot: t.bot,
+    }));
+  }
+  if (mode === 'online') {
+    patch.ping = net.pingMs;
+    patch.countdown = net.countdown;
+  }
+  store.set(patch);
+}
+
 // ---------------- 主循环 ----------------
 
 let lastT = performance.now();
-lobby.showMenu(true);
 
 function frame(nowMs: number) {
   requestAnimationFrame(frame);
   const now = nowMs / 1000;
   const dt = Math.min(0.05, Math.max(0, now - lastT)); // 防切后台瞬移
   lastT = now;
-  const time = now;
 
   let rs: RenderState | null = null;
 
   if (mode === 'local' && engine) {
     input.update();
-    const me = engine.toRenderState().tanks.find((t) => t.isSelf);
-    if (me && me.alive) {
-      input.setSelf(me.x, me.z);
+    if (!localEnded) {
+      const me = engine.toRenderState().tanks.find((t) => t.isSelf);
+      if (me && me.alive) input.setSelf(me.x, me.z);
+      engine.step(dt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
+      // 单机胜负：达到击杀分上限
+      const maxScore = Math.max(...[...engine.gs.tanks.values()].map((t) => t.score));
+      if (maxScore >= SCORE_LIMIT) {
+        localEnded = true;
+        store.set({ phase: 'ended' });
+      }
     }
-    engine.step(dt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
     rs = engine.toRenderState();
     curRs = rs;
     handleEvents(engine.lastEvents);
-    hud.update(rs, playersFromState(rs), 'playing', engine.gs.cfg as any, 0, 0, false);
   } else if (mode === 'online') {
     input.update();
     net.pump(now);
     net.setInput({ mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
     rs = net.sample();
     curRs = rs;
-    if (net.phase === 'waiting') {
-      lobby.updateRoom(net.roomId, net.phase, net.players, net.owner, net.cfg, net.pid);
-      input.setTouchMode(false);
-    } else if (rs) {
-      hud.update(rs, net.players, net.phase, net.cfg, net.countdown, net.pingMs, true);
-      if (net.countdown > 0 && net.countdown !== lastCountdown) {
-        lastCountdown = net.countdown;
-        sound.countdown(net.countdown === 1);
-      }
+    if (net.countdown > 0 && net.countdown !== lastCountdown) {
+      lastCountdown = net.countdown;
+      sound.countdown(net.countdown === 1);
     }
   }
 
-  if (rs && mode !== 'menu') syncViews(rs, time, dt);
+  if (rs && mode !== 'menu') {
+    syncViews(rs, now, dt);
+    pushHud(rs, now);
+  }
   effects.update(dt);
   updateOrientationHint();
   scene.render();
-}
-
-function playersFromState(rs: RenderState) {
-  return rs.tanks.map((t) => ({
-    id: t.id, name: t.name, ready: true, bot: t.bot, team: t.team,
-    score: t.score, deaths: t.deaths,
-  }));
 }
 
 requestAnimationFrame(frame);

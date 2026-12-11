@@ -1,0 +1,336 @@
+// React UI 层：主菜单 / 等待室 / 游戏 HUD（shadcn/ui 组件）
+import { useEffect, useSyncExternalStore, useState } from 'react';
+import {
+  Joystick, Plus, LogIn, Copy, Check, Crown, Bot, LogOut,
+  Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw,
+} from 'lucide-react';
+
+import { store, type AppState } from './store';
+import { Button } from './components/ui/button';
+import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
+import { Badge } from './components/ui/badge';
+import { Separator } from './components/ui/separator';
+import { Progress } from './components/ui/progress';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from './components/ui/select';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from './components/ui/dialog';
+import type { DiffKey } from '../../../shared/protocol';
+
+function useAppState(): AppState {
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+export function App() {
+  const s = useAppState();
+  return (
+    <div className="pointer-events-none fixed inset-0 z-30">
+      {s.screen === 'menu' && <MenuScreen s={s} />}
+      {s.screen === 'waiting' && <WaitingScreen s={s} />}
+      {s.screen === 'game' && <GameHud s={s} />}
+    </div>
+  );
+}
+
+// ================= 主菜单 =================
+
+function MenuScreen({ s }: { s: AppState }) {
+  const [name, setName] = useState(s.name);
+  const [diff, setDiff] = useState<DiffKey>('normal');
+  const [bots, setBots] = useState('5');
+  const [code, setCode] = useState('');
+
+  const saveName = () => store.setName(name.trim() || '玩家');
+
+  return (
+    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4">
+      <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl">
+        <div className="mb-6 text-center">
+          <Joystick className="mx-auto mb-2 size-10 text-primary" />
+          <h1 className="bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 bg-clip-text text-3xl font-black tracking-wide text-transparent">
+            3D 坦克大战
+          </h1>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Web 跨端联机 · 大乱斗 / 团队对抗 · 即开即玩
+          </p>
+        </div>
+
+        <div className="mb-4 space-y-1.5">
+          <Label htmlFor="name" className="text-xs text-muted-foreground">昵称</Label>
+          <Input
+            id="name" value={name} maxLength={12} placeholder="输入你的昵称"
+            onChange={(e) => setName(e.target.value)} onBlur={saveName}
+          />
+        </div>
+
+        <div className="mb-3 grid grid-cols-2 gap-2.5">
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">机器人难度</Label>
+            <Select value={diff} onValueChange={(v) => setDiff(v as DiffKey)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="easy">😌 简单</SelectItem>
+                <SelectItem value="normal">🙂 普通</SelectItem>
+                <SelectItem value="hard">😈 困难</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">数量</Label>
+            <Select value={bots} onValueChange={setBots}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">1 个</SelectItem>
+                <SelectItem value="2">2 个</SelectItem>
+                <SelectItem value="3">3 个</SelectItem>
+                <SelectItem value="5">5 个</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <Button
+          className="mb-6 h-11 w-full text-base"
+          onClick={() => { saveName(); store.actions.startLocal({ name, botCount: Number(bots), diff }); }}
+        >
+          <Play className="size-4" /> 单人练习
+          <span className="font-normal opacity-70">打人机 · 离线可玩</span>
+        </Button>
+
+        <Separator className="mb-5" />
+
+        <div className="mb-3 flex gap-2.5">
+          <Button variant="secondary" className="flex-1" onClick={() => { saveName(); store.createRoom(); }}>
+            <Plus className="size-4" /> 创建房间
+          </Button>
+          <Input
+            value={code} maxLength={6} placeholder="房间码"
+            className="w-28 text-center uppercase tracking-widest"
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onKeyDown={(e) => { if (e.key === 'Enter') { saveName(); store.joinByCode(code); } }}
+          />
+          <Button variant="secondary" onClick={() => { saveName(); store.joinByCode(code); }}>
+            <LogIn className="size-4" /> 加入
+          </Button>
+        </div>
+
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">公开房间</span>
+          <RefreshCw className="size-3 text-muted-foreground/50" />
+        </div>
+        <div className="max-h-44 space-y-1.5 overflow-y-auto">
+          {s.rooms.length === 0 && (
+            <div className="rounded-lg border border-dashed py-5 text-center text-xs text-muted-foreground">
+              暂无公开房间，创建一个吧
+            </div>
+          )}
+          {s.rooms.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => { saveName(); store.joinByCode(r.id); }}
+              className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-transparent bg-secondary/50 px-3.5 py-2.5 text-left transition hover:border-primary/50 hover:bg-accent"
+            >
+              <span className="flex items-center gap-2 text-sm">
+                <span className="font-bold tracking-widest text-primary">{r.id}</span>
+                <Badge variant="secondary" className={r.mode === 'team' ? 'bg-rose-500/15 text-rose-300' : 'bg-sky-500/15 text-sky-300'}>
+                  {r.mode === 'team' ? <Shield className="size-3" /> : <Swords className="size-3" />}
+                  {r.mode === 'team' ? '团队' : '混战'}
+                </Badge>
+              </span>
+              <span className="text-xs text-muted-foreground">{r.n}/6 · {r.phase === 'playing' ? '⚔️ 对战中' : '⏳ 等待中'}</span>
+            </button>
+          ))}
+        </div>
+        {s.status && <p className="mt-3 text-center text-xs text-amber-300/80">{s.status}</p>}
+      </div>
+    </div>
+  );
+}
+
+// ================= 等待室 =================
+
+function WaitingScreen({ s }: { s: AppState }) {
+  const [copied, setCopied] = useState(false);
+  const [ready, setReady] = useState(false);
+  const isOwner = s.selfId === s.owner;
+
+  useEffect(() => { setReady(false); }, [s.roomId]);
+
+  const copyLink = () => {
+    navigator.clipboard?.writeText(`${location.origin}/?room=${s.roomId}`).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4">
+      <div className="my-auto w-[min(430px,94vw)] rounded-2xl border bg-card/80 p-7 shadow-2xl shadow-black/60 backdrop-blur-xl">
+        <div className="mb-5 text-center">
+          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">房间码</p>
+          <p className="mt-1 text-4xl font-black tracking-[0.3em]">{s.roomId || '-----'}</p>
+          <Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={copyLink}>
+            {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+            {copied ? '已复制' : '复制邀请链接'}
+          </Button>
+        </div>
+
+        <div className="mb-5 space-y-1.5">
+          {s.players.map((p) => (
+            <div key={p.id} className="flex items-center justify-between rounded-lg border border-transparent bg-secondary/50 px-3.5 py-2 text-sm">
+              <span className="flex items-center gap-2">
+                <span className={p.team === 0 ? 'text-sky-400' : 'text-rose-400'}>■</span>
+                {p.id === s.owner && <Crown className="size-3.5 text-amber-300" />}
+                {p.name}
+                {p.bot && (
+                  <Badge variant="secondary" className="gap-1">
+                    <Bot className="size-3" />{p.diff}
+                  </Badge>
+                )}
+              </span>
+              {p.bot ? (
+                <Bot className="size-4 text-muted-foreground" />
+              ) : p.id === s.selfId ? (
+                ready ? <Badge className="bg-emerald-500/15 text-emerald-300">已准备</Badge> : <Badge variant="secondary">未准备</Badge>
+              ) : p.ready ? (
+                <Badge className="bg-emerald-500/15 text-emerald-300">✅</Badge>
+              ) : (
+                <Badge variant="secondary">⏳</Badge>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {isOwner && s.phase === 'waiting' && (
+          <div className="mb-4 flex gap-2">
+            <Button
+              variant="secondary" className="flex-1"
+              onClick={() => store.actions.cfg({ mode: s.cfg.mode === 'team' ? 'ffa' : 'team' })}
+            >
+              {s.cfg.mode === 'team' ? <Shield className="size-4" /> : <Swords className="size-4" />}
+              {s.cfg.mode === 'team' ? '团队' : '混战'}
+            </Button>
+            <Button variant="secondary" onClick={() => store.actions.cfg({ addBot: true })}>
+              <Plus className="size-4" /> 机器人
+            </Button>
+            <Button variant="secondary" onClick={() => store.actions.cfg({ delBot: true })}>移除</Button>
+          </div>
+        )}
+
+        {s.status && <p className="mb-3 text-center text-xs text-amber-300/80">{s.status}</p>}
+
+        <div className="flex gap-2.5">
+          <Button variant="ghost" className="flex-1" onClick={() => store.actions.leave()}>
+            <LogOut className="size-4" /> 离开
+          </Button>
+          {!isOwner && (
+            <Button
+              className="flex-1"
+              variant={ready ? 'secondary' : 'default'}
+              onClick={() => { setReady(!ready); store.actions.ready(!ready); }}
+            >
+              {ready ? '取消准备' : '准备'}
+            </Button>
+          )}
+          {isOwner && (
+            <Button className="flex-[1.5]" onClick={() => store.actions.start()}>
+              <Play className="size-4" /> {s.phase === 'ended' ? '再来一局' : '开始对战'}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ================= 游戏 HUD =================
+
+function GameHud({ s }: { s: AppState }) {
+  const local = s.mode === 'local';
+  const sorted = [...s.scores].sort((a, b) => b.score - a.score);
+  const hpColor =
+    s.selfHp > 60 ? 'bg-gradient-to-r from-emerald-500 to-lime-400'
+      : s.selfHp > 30 ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+        : 'bg-gradient-to-r from-rose-600 to-red-400';
+
+  let title = '🏆 对局结束';
+  if (s.cfg.mode === 'team' && s.scores.length) {
+    const t = [0, 0];
+    for (const p of s.scores) t[p.team] += p.score;
+    title = t[0] === t[1] ? '🤝 平局！' : t[0] > t[1] ? '🔵 蓝队获胜！' : '🔴 红队获胜！';
+  } else if (sorted.length) {
+    title = `🏆 冠军：${sorted[0].name}`;
+  }
+
+  return (
+    <>
+      {/* 顶部：模式 + 比分榜 */}
+      <div className="absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5">
+        <div className="rounded-full border bg-background/60 px-3 py-1 text-[11px] font-semibold tracking-wider backdrop-blur-md">
+          {s.cfg.mode === 'team' ? '🛡️ 团队对抗' : '⚔️ 自由混战'}
+        </div>
+        <div className="flex items-center gap-2.5 rounded-full border bg-background/60 px-4 py-1.5 text-sm font-bold backdrop-blur-md">
+          {sorted.slice(0, 4).map((p, i) => (
+            <span key={p.id} className={p.team === 0 ? 'text-sky-400' : 'text-rose-400'}>
+              {i === 0 && '👑'}{p.name.length > 6 ? p.name.slice(0, 6) : p.name}{' '}
+              <span className="text-foreground">{p.score}</span>
+              {i < Math.min(4, sorted.length) - 1 && <span className="ml-2.5 text-muted-foreground/60">·</span>}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* 左下：血条 */}
+      <div className="absolute bottom-4 left-4 flex items-center gap-2">
+        <Heart className="size-5 fill-rose-500 text-rose-500 drop-shadow" />
+        <Progress value={Math.max(0, s.selfHp)} indicatorClassName={hpColor} className="w-40 border border-white/15 bg-black/50" />
+      </div>
+
+      {/* 右上：Ping */}
+      {!local && (
+        <div className={`absolute top-3 right-3 flex items-center gap-1.5 rounded-full border bg-background/60 px-2.5 py-1 text-[11px] backdrop-blur-md ${s.ping >= 150 ? 'text-rose-400' : s.ping < 80 ? 'text-emerald-400' : 'text-muted-foreground'}`}>
+          <Wifi className="size-3" /> {s.ping}ms
+        </div>
+      )}
+
+      {/* 倒计时 */}
+      {s.countdown > 0 && (
+        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-8xl font-black drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)]">
+          {s.countdown}
+        </div>
+      )}
+
+      {/* 结算弹窗 */}
+      <Dialog open={s.phase === 'ended'}>
+        <DialogContent showCloseButton={false} className="ui-block sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl">{title}</DialogTitle>
+            <DialogDescription className="sr-only">对局结算</DialogDescription>
+          </DialogHeader>
+          <div className="divide-y divide-border/50 rounded-lg bg-secondary/40 px-4 py-2">
+            {sorted.map((p, i) => (
+              <div key={p.id} className={`flex items-center justify-between py-1.5 text-sm ${i === 0 ? 'font-bold text-amber-300' : ''}`}>
+                <span className="flex items-center gap-1.5">
+                  {['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} {p.name}
+                  {p.bot && <Bot className="size-3.5 text-muted-foreground" />}
+                </span>
+                <span className="text-muted-foreground">{p.score} 杀 / {p.deaths} 死</span>
+              </div>
+            ))}
+          </div>
+          <DialogFooter className="flex-row gap-2.5 sm:justify-stretch">
+            <Button className="flex-1" onClick={() => store.actions.restart()}>
+              <RotateCcw className="size-4" /> 再来一局
+            </Button>
+            <Button variant="secondary" className="flex-1" onClick={() => store.actions.leave()}>
+              返回主菜单
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
