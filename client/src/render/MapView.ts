@@ -1,7 +1,7 @@
 // 地形渲染：倒角块 InstancedMesh + 风动草叶 + 出生点标记 + 道具光柱
 import * as THREE from 'three';
 import { CELL, HALF } from '../../../shared/constants';
-import { TILE, SPAWN_CELLS } from '../../../shared/mapData';
+import { TILE } from '../../../shared/mapData';
 import { cellToWorld } from '../../../shared/physics';
 import type { RenderPickup } from '../core/types';
 
@@ -86,7 +86,6 @@ export class MapView {
     mk(TILE.STEEL, 0x9aa4ad, 1.1);
     this.waterMesh = mk(TILE.WATER, 0x3d7fd6, 0.15, { transparent: true, opacity: 0.85 }) ?? null;
     this.buildGrass(tiles, counts[TILE.GRASS] ?? 0);
-    this.buildSpawns();
 
     const counters: Record<number, number> = {};
     for (let r = 0; r < 20; r++) {
@@ -158,20 +157,7 @@ export class MapView {
     im.instanceMatrix.needsUpdate = true;
   }
 
-  /** 出生点标记环 */
-  private buildSpawns() {
-    const geo = new THREE.RingGeometry(0.75, 0.95, 24);
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false,
-    });
-    for (const [c, r] of SPAWN_CELLS) {
-      const [x, z] = cellToWorld(c, r);
-      const ring = new THREE.Mesh(geo, mat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(x, 0.015, z);
-      this.decoGroup.add(ring);
-    }
-  }
+  // 出生点标记环已移除：静态灰环易与道具光圈混淆
 
   /** 砖墙被摧毁：把对应实例缩到 0 */
   destroyBrick(cellIdx: number) {
