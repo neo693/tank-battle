@@ -392,6 +392,21 @@ function frame(nowMs: number) {
 
 let menuTick = 0;
 
+// 性能探针：控制台 __tbStats() 查看 GPU 资源/堆内存是否随时间增长
+(window as unknown as Record<string, unknown>).__tbStats = () => {
+  const info = scene.renderer.info;
+  const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+  return {
+    geometries: info.memory.geometries,
+    textures: info.memory.textures,
+    programs: info.programs?.length ?? -1,
+    drawCalls: info.render.calls,
+    heapMB: mem ? +(mem.usedJSHeapSize / 1048576).toFixed(1) : -1,
+    knownBullets: knownBullets.size,
+    tankViews: tankViews.size,
+  };
+};
+
 requestAnimationFrame(frame);
 
 // 首次任意点击解锁音频

@@ -39,6 +39,8 @@ export class NetClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private lastName = '';
   closedByUser = false;
+  private predTiles: Uint8Array | null = null;
+  private predTilesSrc: number[] | null = null;
 
   connect(roomId: string, name: string) {
     this.closedByUser = false;
@@ -170,7 +172,12 @@ export class NetClient {
       if (isSelf && alive) {
         const ls = latest.tk.find((s) => s[0] === id);
         if (ls && predictFor > 0 && this.tiles) {
-          const tiles = new Uint8Array(this.tiles);
+          // 预测碰撞用的 tiles 缓存：仅在地图变化时重建，避免每帧分配 400B 垃圾
+          if (!this.predTiles || this.predTilesSrc !== this.tiles) {
+            this.predTiles = new Uint8Array(this.tiles);
+            this.predTilesSrc = this.tiles;
+          }
+          const tiles = this.predTiles;
           let px = ls[1];
           let pz = ls[2];
           let ph = ls[3];

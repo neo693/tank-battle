@@ -207,7 +207,9 @@ export class MapView {
         g.traverse((o) => {
           if (o instanceof THREE.Mesh) {
             o.geometry.dispose();
-            (o.material as THREE.Material).dispose();
+            const m = o.material;
+            if (Array.isArray(m)) m.forEach((x) => x.dispose());
+            else m.dispose();
           }
         });
         this.pickupMeshes.delete(id);
@@ -225,9 +227,10 @@ export class MapView {
   }
 
   private clear() {
-    for (const [type, im] of Object.entries(this.meshes)) {
+    for (const im of Object.values(this.meshes)) {
       if (!im) continue;
       this.scene.remove(im);
+      im.dispose(); // 释放 InstancedMesh 自身的 instanceMatrix GPU 缓冲（geometry.dispose 不覆盖）
       im.geometry.dispose();
       (im.material as THREE.Material).dispose();
     }
