@@ -183,21 +183,13 @@ export class MapView {
           new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.5 })
         );
         core.position.y = 0.75;
-        // 道具光柱： additive 渐变圆柱
-        const pillar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.22, 0.3, 3.2, 12, 1, true),
-          new THREE.MeshBasicMaterial({
-            color, transparent: true, opacity: 0.18,
-            blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
-          })
-        );
-        pillar.position.y = 1.6;
-        g.add(core, pillar);
+        g.add(core);
         this.pickupGroup.add(g);
         this.pickupMeshes.set(p.id, g);
       }
       const core = g.children[0];
       core.position.y = 0.75 + Math.sin(time * 3 + p.id) * 0.12;
+
       core.rotation.y = time * 2;
       g.position.set(p.x, 0, p.z);
     }
