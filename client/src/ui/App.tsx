@@ -248,6 +248,15 @@ function WaitingScreen({ s }: { s: AppState }) {
 
 // ================= 游戏 HUD =================
 
+/** 榜单行：前 3 名 + 自己（若不在前 3 则追加在尾部高亮显示） */
+function hudRows(s: AppState) {
+  const sorted = [...s.scores].sort((a, b) => b.score - a.score);
+  const top = sorted.slice(0, 3).map((p, rank) => ({ p, rank, self: p.id === s.selfId }));
+  const selfIdx = sorted.findIndex((p) => p.id === s.selfId);
+  if (selfIdx >= 3) top.push({ p: sorted[selfIdx], rank: selfIdx, self: true });
+  return top;
+}
+
 function GameHud({ s }: { s: AppState }) {
   const local = s.mode === 'local';
   const sorted = [...s.scores].sort((a, b) => b.score - a.score);
@@ -273,11 +282,11 @@ function GameHud({ s }: { s: AppState }) {
           {s.cfg.mode === 'team' ? '🛡️ 团队对抗' : '⚔️ 自由混战'}
         </div>
         <div className="flex items-center gap-2.5 rounded-full border bg-background/60 px-4 py-1.5 text-sm font-bold backdrop-blur-md">
-          {sorted.slice(0, 4).map((p, i) => (
-            <span key={p.id} className={p.team === 0 ? 'text-sky-400' : 'text-rose-400'}>
-              {i === 0 && '👑'}{p.name.length > 6 ? p.name.slice(0, 6) : p.name}{' '}
-              <span className="text-foreground">{p.score}</span>
-              {i < Math.min(4, sorted.length) - 1 && <span className="ml-2.5 text-muted-foreground/60">·</span>}
+          {hudRows(s).map(({ p, rank, self }) => (
+            <span key={p.id} className={self ? 'text-foreground' : p.team === 0 ? 'text-sky-400' : 'text-rose-400'}>
+              {rank === 0 && '👑'}{self && '🎯'}{p.name.length > 6 ? p.name.slice(0, 6) : p.name}{' '}
+              <span className={self ? 'text-amber-300' : 'text-foreground'}>{p.score}</span>
+              {!self && <span className="ml-0.5 align-super text-[10px] text-muted-foreground/60">{rank + 1}</span>}
             </span>
           ))}
         </div>
