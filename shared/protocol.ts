@@ -18,10 +18,13 @@ export type LobbyMsg =
   | { t: 'created'; roomId: string }
   | { t: 'err'; msg: string };
 
+export type ViewMode = 'topdown' | 'tps';
+
 export interface LobbyRoomInfo {
   id: string;
   n: number; // 当前人数
   mode: 'ffa' | 'team';
+  view?: ViewMode;
   phase: string;
 }
 
@@ -30,7 +33,7 @@ export type RoomClientMsg =
   | { t: 'join'; name: string; token?: string }
   | { t: 'in'; mx: number; mz: number; aim: number; f: 0 | 1; s: number }
   | { t: 'ready'; v: 0 | 1 }
-  | { t: 'cfg'; mode?: 'ffa' | 'team'; addBot?: boolean; delBot?: boolean; diff?: DiffKey }
+  | { t: 'cfg'; mode?: 'ffa' | 'team'; view?: ViewMode; addBot?: boolean; delBot?: boolean; diff?: DiffKey }
   | { t: 'start' }
   | { t: 'restart' }
   | { t: 'ping'; ts: number };
@@ -48,6 +51,7 @@ export type RoomPhase = 'waiting' | 'countdown' | 'playing' | 'ended';
 
 export interface RoomCfg {
   mode: 'ffa' | 'team';
+  view: ViewMode;
   diff: DiffKey;
   scoreLimit: number;
 }

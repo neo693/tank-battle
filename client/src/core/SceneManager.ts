@@ -1,16 +1,25 @@
-// 渲染器、斜俯视相机与自适应
+// 渲染器、相机（全局斜俯视 / 第三人称追尾）与自适应
 import * as THREE from 'three';
 import { HALF, CELL } from '../../../shared/constants';
 import { TILE } from '../../../shared/mapData';
+import { rayBlocked } from '../../../shared/physics';
+import type { ViewMode } from '../../../shared/protocol';
 
 export class SceneManager {
   private container: HTMLElement;
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
+  viewMode: ViewMode = 'topdown';
   private shakeOffset = new THREE.Vector3();
   private baseFov = 50;
   private fovPunch = 0;
+  private tpsInitialized = false;
+  private tpsCurDist = 5.2;
+  private tpsPos = new THREE.Vector3();
+  private tpsLook = new THREE.Vector3();
+  private tpsIdealPos = new THREE.Vector3();
+  private tpsIdealLook = new THREE.Vector3();
   // 屏幕射线拾取复用对象（避免每帧 new 造成 GC 压力）
   private pickRay = new THREE.Raycaster();
   private pickNDC = new THREE.Vector2();
@@ -90,6 +99,70 @@ export class SceneManager {
     this.scene.add(rim);
   }
 
+  setViewMode(mode: ViewMode) {
+    this.viewMode = mode;
+    this.tpsInitialized = false;
+    this.tpsCurDist = 5.2;
+    if (mode === 'tps') {
+      this.baseFov = 62;
+      this.camera.fov = this.baseFov;
+      this.camera.updateProjectionMatrix();
+      this.scene.fog = new THREE.Fog(0x3a4a6e, 52, 130);
+    } else {
+      this.baseFov = 50;
+      this.camera.fov = this.baseFov;
+      this.scene.fog = new THREE.Fog(0x3a4a6e, 70, 150);
+      this.resize();
+    }
+  }
+
+  /** 第三人称追尾相机更新：挂在炮塔后上方，带防穿墙拉近；瞄准线与炮管高度(y=0.72)对齐 */
+  updateTpsCamera(
+    x: number, z: number, yaw: number, dt: number, alive: boolean,
+    tiles: Uint8Array | null = null
+  ) {
+    if (this.viewMode !== 'tps') return;
+    const fx = Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    if (alive) {
+      const maxDist = 5.2;
+      const baseHeight = 2.05;
+      let targetDist = maxDist;
+      if (tiles) {
+        const hit = rayBlocked(tiles, x, z, yaw + Math.PI, maxDist);
+        if (hit.blocked) targetDist = Math.max(1.5, hit.dist - 0.55);
+      }
+      // 遇墙立即拉近防穿模，离开墙面时平滑拉远
+      if (!this.tpsInitialized || targetDist < this.tpsCurDist) {
+        this.tpsCurDist = targetDist;
+      } else {
+        this.tpsCurDist += (targetDist - this.tpsCurDist) * (1 - Math.exp(-8 * dt));
+      }
+      const height = Math.max(1.45, baseHeight * (0.75 + 0.25 * (this.tpsCurDist / maxDist)));
+      const lim = HALF + 5;
+      const cx = Math.max(-lim, Math.min(lim, x - fx * this.tpsCurDist));
+      const cz = Math.max(-lim, Math.min(lim, z - fz * this.tpsCurDist));
+      this.tpsIdealPos.set(cx, height, cz);
+      this.tpsIdealLook.set(x + fx * 14, 0.72, z + fz * 14);
+    } else {
+      const dist = 10.5;
+      const height = 8.5;
+      this.tpsIdealPos.set(x - fx * dist, height, z - fz * dist);
+      this.tpsIdealLook.set(x, 0.4, z);
+    }
+    if (!this.tpsInitialized) {
+      this.tpsPos.copy(this.tpsIdealPos);
+      this.tpsLook.copy(this.tpsIdealLook);
+      this.tpsInitialized = true;
+    } else {
+      const alpha = 1 - Math.exp(-16 * dt);
+      this.tpsPos.lerp(this.tpsIdealPos, alpha);
+      this.tpsLook.lerp(this.tpsIdealLook, alpha);
+    }
+    this.camera.position.copy(this.tpsPos);
+    this.camera.lookAt(this.tpsLook);
+  }
+
   /** 调整相机距离让整个地图落入视野；宽高比变化时自动适应（竖屏拉高） */
   resize() {
     // PWA/安全区域下取 visualViewport 与容器(100vh)的较大值，避免底部黑边
@@ -98,6 +171,11 @@ export class SceneManager {
     const h = Math.round(Math.max(vv?.height ?? window.innerHeight, this.container.clientHeight));
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
+
+    if (this.viewMode === 'tps') {
+      this.camera.updateProjectionMatrix();
+      return;
+    }
 
     const tilt = (68 * Math.PI) / 180; // 与水平面夹角
     const dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));

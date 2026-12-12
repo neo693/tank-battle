@@ -1,5 +1,5 @@
 // 应用状态中心：游戏层（main.ts）写入，React UI 订阅渲染
-import type { LobbyMsg, LobbyRoomInfo, RoomPhase, PlayerInfo, RoomCfg, DiffKey } from '../../../shared/protocol';
+import type { LobbyMsg, LobbyRoomInfo, RoomPhase, PlayerInfo, RoomCfg, DiffKey, ViewMode } from '../../../shared/protocol';
 
 export type Screen = 'menu' | 'waiting' | 'game';
 
@@ -49,13 +49,14 @@ export interface AppState {
   buffs: BuffState;
   feed: KillFeedItem[];
   pickupMsg: PickupMsg | null; // 自己拾取道具的提示（短暂显示）
+  pointerLocked: boolean;
   winner: string;
 }
 
 type Listener = () => void;
 
 export interface StoreActions {
-  startLocal: (cfg: { name: string; botCount: number; diff: DiffKey }) => void;
+  startLocal: (cfg: { name: string; botCount: number; diff: DiffKey; view: ViewMode }) => void;
   joinRoom: (roomId: string) => void;
   leave: () => void;
   ready: (v: boolean) => void;
@@ -77,7 +78,7 @@ class Store {
     scores: [],
     owner: '',
     selfId: '',
-    cfg: { mode: 'ffa', diff: 'normal', scoreLimit: 15 },
+    cfg: { mode: 'ffa', view: 'topdown', diff: 'normal', scoreLimit: 15 },
     countdown: 0,
     ping: 0,
     selfHp: 100,
@@ -85,6 +86,7 @@ class Store {
     buffs: { shield: false, speed: 0, rapid: 0 },
     feed: [],
     pickupMsg: null,
+    pointerLocked: false,
     winner: '',
   };
   private listeners = new Set<Listener>();
@@ -203,4 +205,5 @@ export const minimapData = {
   tiles: null as Uint8Array | null,
   tanks: [] as Array<{ x: number; z: number; team: number; isSelf: boolean; alive: boolean; stealth?: boolean }>,
   pickups: [] as Array<{ x: number; z: number }>,
+  selfYaw: null as number | null,
 };

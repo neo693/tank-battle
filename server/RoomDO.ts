@@ -40,7 +40,7 @@ export class RoomDO {
   private bots: BotEntry[] = [];
   private phase: RoomPhase = 'waiting';
   private owner = '';
-  private cfg: RoomCfg = { mode: 'ffa', diff: 'normal', scoreLimit: SCORE_LIMIT };
+  private cfg: RoomCfg = { mode: 'ffa', view: 'topdown', diff: 'normal', scoreLimit: SCORE_LIMIT };
   private gs: GameState | null = null;
   private inputs = new Map<string, Input>();
   private tokens = new Map<string, string>(); // token → pid（断线重连）
@@ -161,6 +161,7 @@ export class RoomDO {
   private onCfg(h: Human, msg: Extract<RoomClientMsg, { t: 'cfg' }>) {
     if (h.pid !== this.owner || this.phase !== 'waiting') return;
     if (msg.mode && (msg.mode === 'ffa' || msg.mode === 'team')) this.cfg.mode = msg.mode;
+    if (msg.view && (msg.view === 'topdown' || msg.view === 'tps')) this.cfg.view = msg.view;
     if (msg.diff) this.cfg.diff = msg.diff;
     if (msg.addBot && this.humans.size + this.bots.length < MAX_PLAYERS) {
       let n0 = 0;
@@ -331,6 +332,7 @@ export class RoomDO {
             id: this.roomId(),
             n: this.humans.size,
             mode: this.cfg.mode,
+            view: this.cfg.view,
             phase: this.phase,
           },
         }),

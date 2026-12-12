@@ -90,7 +90,7 @@ export class LobbyDO {
     const out: LobbyRoomInfo[] = [];
     for (const [id, e] of this.rooms) {
       if (now - e.ts > 60_000) { this.rooms.delete(id); continue; }
-      out.push({ id: e.id, n: e.n, mode: e.mode, phase: e.phase });
+      out.push({ id: e.id, n: e.n, mode: e.mode, view: e.view, phase: e.phase });
     }
     return out;
   }

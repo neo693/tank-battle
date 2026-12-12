@@ -18,10 +18,10 @@ import { App } from './ui/App';
 import { toggleFullscreen } from './ui/fullscreen';
 import { store, minimapData } from './ui/store';
 import type { RenderState } from './core/types';
-import type { GameEvent } from '../../shared/protocol';
+import type { GameEvent, ViewMode } from '../../shared/protocol';
 import { SCORE_LIMIT, GRASS_SIGHT, GRASS_REVEAL } from '../../shared/constants';
 import { TILE } from '../../shared/mapData';
-import { grassCovered } from '../../shared/physics';
+import { angleTo, grassCovered } from '../../shared/physics';
 
 declare const __TB_BUILD__: string;
 
@@ -57,6 +57,8 @@ let lastHudPush = 0;
 let lastLocalCfg: LocalConfig | null = null;
 let hitstop = 0; // 击杀顿帧计时
 let currentTiles: Uint8Array | null = null;
+let curViewMode: ViewMode = 'topdown';
+let yawInitialized = false;
 
 // ---------------- React UI 挂载与动作绑定 ----------------
 
@@ -95,6 +97,7 @@ async function boot() {
   mapView = new MapView(scene.scene);
   bulletView = new BulletView(scene.scene);
   input = new InputManager(scene, isTouch);
+  input.onPointerLockChange = (locked) => store.set({ pointerLocked: locked });
 
   splash.__tbProgress?.(55, '生成战场环境…');
   await nextFrame();
@@ -133,6 +136,12 @@ function setThemeColor(color: string, rootBg?: string) {
   }
 }
 
+function applyViewMode(view: ViewMode) {
+  curViewMode = view;
+  scene.setViewMode(view);
+  input.setViewMode(view);
+}
+
 function startLocal(cfg: LocalConfig) {
   mode = 'local';
   setThemeColor('#22304f', '#22304f');
@@ -140,8 +149,11 @@ function startLocal(cfg: LocalConfig) {
   if (isTouch) void toggleFullscreen();
   localEnded = false;
   lastLocalCfg = cfg;
+  yawInitialized = false;
+  applyViewMode(cfg.view);
+  input.setTpsActive(cfg.view === 'tps');
   engine = new LocalEngine(cfg);
-  mapView.build(Array.from(engine.gs.tiles));
+  mapView.build(Array.from(engine.gs.tiles), cfg.view === 'tps');
   currentTiles = engine.gs.tiles;
   clearViews();
   input.setTouchMode(isTouch);
@@ -151,7 +163,7 @@ function startLocal(cfg: LocalConfig) {
     mode: 'local',
     phase: 'playing',
     selfId: engine.selfId,
-    cfg: { mode: cfg.mode, diff: cfg.diff, scoreLimit: SCORE_LIMIT },
+    cfg: { mode: cfg.mode, view: cfg.view, diff: cfg.diff, scoreLimit: SCORE_LIMIT },
     countdown: 0,
     status: '',
     winner: '',
@@ -163,15 +175,28 @@ function startOnline(roomId: string) {
   setThemeColor('#22304f', '#22304f');
   if (isTouch) void toggleFullscreen();
   engine = null;
+  yawInitialized = false;
   clearViews();
   input.setTouchMode(false);
+  input.setTpsActive(false);
   const name = localStorage.getItem('tb-name') ?? '玩家';
   net.connect(roomId, name);
   net.onStatus = (text) => store.set({ status: text });
   net.onRoom = (msg) => {
+    const view: ViewMode = msg.cfg.view ?? 'topdown';
+    const viewChanged = view !== curViewMode;
+    if (viewChanged) applyViewMode(view);
     if (msg.tiles.length) {
-      mapView.build(msg.tiles);
+      mapView.build(msg.tiles, view === 'tps');
       currentTiles = new Uint8Array(msg.tiles);
+    } else if (viewChanged && currentTiles) {
+      mapView.build(Array.from(currentTiles), view === 'tps');
+    }
+    if (msg.phase === 'waiting' || msg.phase === 'ended') {
+      yawInitialized = false;
+      input.setTpsActive(false);
+    } else {
+      input.setTpsActive(view === 'tps');
     }
     store.set({
       screen: msg.phase === 'waiting' ? 'waiting' : 'game',
@@ -179,7 +204,7 @@ function startOnline(roomId: string) {
       phase: msg.phase,
       players: msg.players,
       owner: msg.owner,
-      cfg: msg.cfg,
+      cfg: { ...msg.cfg, view },
       countdown: msg.count ?? 0,
       selfId: net.pid,
     });
@@ -197,6 +222,9 @@ function leaveToMenu() {
   mode = 'menu';
   setThemeColor('#0a0e18', '#161a3b');
   engine = null;
+  yawInitialized = false;
+  applyViewMode('topdown');
+  input.setTpsActive(false);
   clearViews();
   input.setTouchMode(false);
   hideTouchHint();
@@ -325,11 +353,19 @@ function syncViews(rs: RenderState, time: number, dt: number) {
     }
     v.update(t, dt, time, vis);
     if (t.isSelf) {
-      selfRing.visible = true;
+      selfRing.visible = curViewMode === 'topdown';
       selfRing.position.set(t.x, 0.16, t.z); // 高于草丛底板，躲草里也能看到自己
       selfRing.scale.setScalar(1 + Math.sin(time * 4) * 0.08); // 呼吸脉动
       (selfRing.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(time * 4) * 0.2;
       input.setSelf(t.x, t.z, t.hull);
+      if (curViewMode === 'tps') {
+        if (!yawInitialized) {
+          // 出生时自动朝向战场中心，避免一开局盯着外墙
+          input.resetCameraYaw(angleTo(-t.x, -t.z));
+          yawInitialized = true;
+        }
+        scene.updateTpsCamera(t.x, t.z, input.cameraYaw, dt, t.alive, currentTiles);
+      }
     }
   }
   for (const [id, v] of tankViews) {
@@ -354,6 +390,7 @@ function syncViews(rs: RenderState, time: number, dt: number) {
     stealth: visMap.get(t.id) === 'stealth',
   }));
   minimapData.pickups = rs.pickups.map((p) => ({ x: p.x, z: p.z }));
+  minimapData.selfYaw = curViewMode === 'tps' ? input.cameraYaw : null;
 }
 
 function clearViews() {
@@ -506,7 +543,7 @@ function frame(nowMs: number) {
       const meT = engine.gs.tanks.get(engine.selfId);
       if (meT && meT.alive) input.setSelf(meT.x, meT.z, meT.hull);
     }
-    input.update();
+    input.update(dt);
     if (!localEnded) {
       // 顿帧：击杀后短暂慢镜头
       const simDt = hitstop > 0 ? dt * 0.15 : dt;
@@ -520,13 +557,14 @@ function frame(nowMs: number) {
       const maxScore = Math.max(...[...engine.gs.tanks.values()].map((t) => t.score));
       if (maxScore >= SCORE_LIMIT) {
         localEnded = true;
+        input.setTpsActive(false);
         store.set({ phase: 'ended' });
       }
     }
     rs = engine.toRenderState(); // 每帧仅此一次分配
     curRs = rs;
   } else if (mode === 'online') {
-    input.update();
+    input.update(dt);
     net.pump(now);
     net.setInput({ mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
     rs = net.sample();
@@ -560,7 +598,7 @@ let menuTick = 0;
 
 // 性能探针：控制台 __tbStats() 查看 GPU 资源/堆内存；__tbStart() 直接开始单机（供自动化测试）
 (window as unknown as Record<string, unknown>).__tbStart = () => {
-  store.actions.startLocal({ name: '探针', botCount: 5, diff: 'normal' } as Parameters<typeof store.actions.startLocal>[0]);
+  store.actions.startLocal({ name: '探针', botCount: 5, diff: 'normal', view: 'topdown' } as Parameters<typeof store.actions.startLocal>[0]);
 };
 (window as unknown as Record<string, unknown>).__tbStats = () => {
   const info = scene.renderer.info;

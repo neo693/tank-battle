@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore, useState } from 'react';
 import {
   Joystick, Plus, LogIn, Copy, Check, Crown, Bot, LogOut,
   Swords, Shield, Play, RotateCcw, Heart, Wifi, RefreshCw, CircleHelp, Maximize, Minimize,
-  Zap, Flame,
+  Zap, Flame, Eye, Crosshair,
 } from 'lucide-react';
 
 import { store, minimapData, type AppState } from './store';
@@ -20,7 +20,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from './components/ui/dialog';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
-import type { DiffKey } from '../../../shared/protocol';
+import type { DiffKey, ViewMode } from '../../../shared/protocol';
 
 function useAppState(): AppState {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -107,14 +107,15 @@ function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
             {IS_TOUCH ? (
               <ul className="space-y-1 text-muted-foreground">
                 <li>左半屏拖动 → 移动</li>
-                <li>右半屏拖动 → 瞄准</li>
+                <li>右半屏拖动 → 瞄准（第三人称下左右拖动转视角）</li>
                 <li>右摇杆<span className="text-foreground">推到最边缘连射</span>，推一部分松手也能<span className="text-foreground">发射单炮</span></li>
                 <li>建议横屏游玩</li>
               </ul>
             ) : (
               <ul className="space-y-1 text-muted-foreground">
                 <li><span className="text-foreground">WASD / 方向键</span> 移动</li>
-                <li><span className="text-foreground">鼠标</span> 瞄准，<span className="text-foreground">左键 / 空格</span> 开火</li>
+                <li>俯视视角：<span className="text-foreground">鼠标</span> 瞄准，<span className="text-foreground">左键 / 空格</span> 开火</li>
+                <li>第三人称：<span className="text-foreground">点击画面锁定鼠标</span>转视角（<span className="text-foreground">Q / E</span> 也可转向，<span className="text-foreground">ESC</span> 释放）</li>
               </ul>
             )}
           </section>
@@ -158,9 +159,16 @@ function MenuScreen({ s }: { s: AppState }) {
   const [name, setName] = useState(s.name);
   const [diff, setDiff] = useState<DiffKey>('normal');
   const [bots, setBots] = useState('5');
+  const [view, setView] = useState<ViewMode>(() =>
+    localStorage.getItem('tb-view') === 'tps' ? 'tps' : 'topdown'
+  );
   const [code, setCode] = useState('');
 
   const saveName = () => store.setName(name.trim() || '玩家');
+  const updateView = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem('tb-view', v);
+  };
 
   return (
     <div className="ui-block pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-[#161a3b] bg-gradient-to-br from-background via-[#101830] to-indigo-950/90 p-4 short:p-2">
@@ -188,7 +196,17 @@ function MenuScreen({ s }: { s: AppState }) {
           />
         </div>
 
-        <div className="mb-3 grid grid-cols-2 gap-2.5 short:mb-2">
+        <div className="mb-3 grid grid-cols-3 gap-2 short:mb-2">
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">视角</Label>
+            <Select value={view} onValueChange={(v) => updateView(v as ViewMode)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="topdown">🗺️ 俯视</SelectItem>
+                <SelectItem value="tps">🎯 3D 追尾</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">机器人难度</Label>
             <Select value={diff} onValueChange={(v) => setDiff(v as DiffKey)}>
@@ -216,7 +234,7 @@ function MenuScreen({ s }: { s: AppState }) {
 
         <Button
           className="mb-6 h-11 w-full text-base short:mb-0 short:h-10"
-          onClick={() => { saveName(); store.actions.startLocal({ name, botCount: Number(bots), diff }); }}
+          onClick={() => { saveName(); store.actions.startLocal({ name, botCount: Number(bots), diff, view }); }}
         >
           <Play className="size-4" /> 单人练习
           <span className="font-normal opacity-70">打人机 · 离线可玩</span>
@@ -264,6 +282,11 @@ function MenuScreen({ s }: { s: AppState }) {
                   {r.mode === 'team' ? <Shield className="size-3" /> : <Swords className="size-3" />}
                   {r.mode === 'team' ? '团队' : '混战'}
                 </Badge>
+                {r.view === 'tps' && (
+                  <Badge variant="secondary" className="bg-amber-500/15 text-amber-300">
+                    <Crosshair className="size-3" />3D
+                  </Badge>
+                )}
               </span>
               <span className="text-xs text-muted-foreground">{r.n}/6 · {r.phase === 'playing' ? '⚔️ 对战中' : '⏳ 等待中'}</span>
             </button>
@@ -302,6 +325,16 @@ function WaitingScreen({ s }: { s: AppState }) {
             {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
             {copied ? '已复制' : '复制邀请链接'}
           </Button>
+          <div className="mt-3 flex items-center justify-center gap-1.5 short:mt-2">
+            <Badge variant="secondary" className={s.cfg.mode === 'team' ? 'bg-rose-500/15 text-rose-300' : 'bg-sky-500/15 text-sky-300'}>
+              {s.cfg.mode === 'team' ? <Shield className="size-3" /> : <Swords className="size-3" />}
+              {s.cfg.mode === 'team' ? '团队' : '混战'}
+            </Badge>
+            <Badge variant="secondary" className={s.cfg.view === 'tps' ? 'bg-amber-500/15 text-amber-300' : 'bg-white/10 text-slate-200'}>
+              {s.cfg.view === 'tps' ? <Crosshair className="size-3" /> : <Eye className="size-3" />}
+              {s.cfg.view === 'tps' ? '3D 追尾视角' : '全局俯视'}
+            </Badge>
+          </div>
         </div>
 
         <div>
@@ -332,13 +365,20 @@ function WaitingScreen({ s }: { s: AppState }) {
         </div>
 
         {isOwner && s.phase === 'waiting' && (
-          <div className="mb-4 flex gap-2 short:mb-2">
+          <div className="mb-4 flex flex-wrap gap-2 short:mb-2">
             <Button
               variant="secondary" className="flex-1"
               onClick={() => store.actions.cfg({ mode: s.cfg.mode === 'team' ? 'ffa' : 'team' })}
             >
               {s.cfg.mode === 'team' ? <Shield className="size-4" /> : <Swords className="size-4" />}
               {s.cfg.mode === 'team' ? '团队' : '混战'}
+            </Button>
+            <Button
+              variant="secondary" className="flex-1"
+              onClick={() => store.actions.cfg({ view: s.cfg.view === 'tps' ? 'topdown' : 'tps' })}
+            >
+              {s.cfg.view === 'tps' ? <Crosshair className="size-4 text-amber-300" /> : <Eye className="size-4" />}
+              {s.cfg.view === 'tps' ? '3D 追尾' : '俯视'}
             </Button>
             <Button variant="secondary" onClick={() => store.actions.cfg({ addBot: true })}>
               <Plus className="size-4" /> 机器人
@@ -433,9 +473,21 @@ function Minimap() {
       }
       for (const t of minimapData.tanks) {
         if (!t.alive || t.stealth) continue; // 草丛静止隐身的敌人不上小地图
+        const mx = toMap(t.x);
+        const mz = toMap(t.z);
+        if (t.isSelf && minimapData.selfYaw !== null) {
+          // 第三人称视野扇形方向指示
+          const a = minimapData.selfYaw - Math.PI / 2;
+          g.fillStyle = 'rgba(124,252,0,0.22)';
+          g.beginPath();
+          g.moveTo(mx, mz);
+          g.arc(mx, mz, 16, a - 0.45, a + 0.45);
+          g.closePath();
+          g.fill();
+        }
         g.fillStyle = t.isSelf ? '#7CFC00' : t.team === 0 ? '#4a90d9' : '#d9534a';
         g.beginPath();
-        g.arc(toMap(t.x), toMap(t.z), t.isSelf ? 3.5 : 2.5, 0, Math.PI * 2);
+        g.arc(mx, mz, t.isSelf ? 3.5 : 2.5, 0, Math.PI * 2);
         g.fill();
         if (t.isSelf) {
           g.strokeStyle = '#fff';
@@ -560,6 +612,26 @@ function GameHud({ s }: { s: AppState }) {
       <div className="absolute top-3 right-3 w-44">
         <ScoreBoard s={s} />
       </div>
+
+      {/* 第三人称中心准星 */}
+      {s.cfg.view === 'tps' && s.phase === 'playing' && s.selfAlive && (
+        <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+          <div className="relative size-8">
+            <span className="absolute top-1/2 left-0 h-0.5 w-2.5 -translate-y-1/2 rounded-full bg-white/85 shadow-[0_0_4px_rgba(0,0,0,0.9)]" />
+            <span className="absolute top-1/2 right-0 h-0.5 w-2.5 -translate-y-1/2 rounded-full bg-white/85 shadow-[0_0_4px_rgba(0,0,0,0.9)]" />
+            <span className="absolute top-0 left-1/2 h-2.5 w-0.5 -translate-x-1/2 rounded-full bg-white/85 shadow-[0_0_4px_rgba(0,0,0,0.9)]" />
+            <span className="absolute bottom-0 left-1/2 h-2.5 w-0.5 -translate-x-1/2 rounded-full bg-white/85 shadow-[0_0_4px_rgba(0,0,0,0.9)]" />
+            <span className="absolute top-1/2 left-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-400 shadow-[0_0_4px_rgba(0,0,0,0.9)]" />
+          </div>
+        </div>
+      )}
+
+      {/* PC 第三人称鼠标锁定提示 */}
+      {s.cfg.view === 'tps' && !IS_TOUCH && s.phase === 'playing' && !s.pointerLocked && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-slate-950/75 px-4 py-1.5 text-xs text-slate-200 backdrop-blur-md">
+          🖱️ 点击画面锁定鼠标瞄准 · Q/E 也可转向 · ESC 释放
+        </div>
+      )}
 
       {/* 死亡观战提示 */}
       {!s.selfAlive && s.phase === 'playing' && (

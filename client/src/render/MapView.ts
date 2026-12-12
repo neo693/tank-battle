@@ -66,8 +66,8 @@ export class MapView {
     this.scene.add(this.decoGroup);
   }
 
-  /** 根据服务端 tiles 全量重建 */
-  build(tiles: number[]) {
+  /** 根据服务端 tiles 全量重建；第三人称模式拉高砖/钢墙以真实遮挡视线 */
+  build(tiles: number[], tallWalls = false) {
     this.clear();
     const counts: Record<number, number> = {};
     for (const t of tiles) counts[t] = (counts[t] ?? 0) + 1;
@@ -83,8 +83,8 @@ export class MapView {
       return im;
     };
 
-    mk(TILE.BRICK, 0xb5533c, 1.0);
-    mk(TILE.STEEL, 0x9aa4ad, 1.1);
+    mk(TILE.BRICK, 0xb5533c, tallWalls ? 2.4 : 1.0);
+    mk(TILE.STEEL, 0x9aa4ad, tallWalls ? 2.8 : 1.1);
     this.waterMesh = mk(TILE.WATER, 0x3d7fd6, 0.15, { transparent: true, opacity: 0.85 }) ?? null;
     this.buildGrass(tiles, counts[TILE.GRASS] ?? 0);
 

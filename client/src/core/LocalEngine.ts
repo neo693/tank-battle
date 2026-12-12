@@ -3,7 +3,7 @@ import {
   createGame, addPlayer, addBot, stepGame, snapshot,
 } from '../../../shared/simulation';
 import type { GameState } from '../../../shared/simulation';
-import type { Input, GameEvent, DiffKey } from '../../../shared/protocol';
+import type { Input, GameEvent, DiffKey, ViewMode } from '../../../shared/protocol';
 import type { RenderState } from './types';
 
 const LOCAL_BOT_NAMES = ['钢铁威利', '履带-R1', '炮塔二号', '铁皮憨憨', '弹壳先生'];
@@ -12,6 +12,7 @@ export interface LocalConfig {
   botCount: number;
   diff: DiffKey;
   mode: 'ffa' | 'team';
+  view: ViewMode;
   name: string;
 }
 

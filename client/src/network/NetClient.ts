@@ -22,7 +22,7 @@ export class NetClient {
   phase: RoomPhase = 'waiting';
   players: PlayerInfo[] = [];
   owner = '';
-  cfg: RoomCfg = { mode: 'ffa', diff: 'normal', scoreLimit: 15 };
+  cfg: RoomCfg = { mode: 'ffa', view: 'topdown', diff: 'normal', scoreLimit: 15 };
   tiles: number[] | null = null;
   countdown = 0;
   pingMs = 0;
