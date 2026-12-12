@@ -1,5 +1,6 @@
 // 统一输入抽象：屏蔽 PC 键鼠与手机触屏差异，输出 moveDir / aimAngle / firing
 import * as THREE from 'three';
+import { HALF } from '../../../shared/constants';
 import { angleTo } from '../../../shared/physics';
 import { VirtualSticks } from '../ui/VirtualSticks';
 import type { SceneManager } from './SceneManager';
@@ -12,11 +13,14 @@ export class InputManager {
 
   private keys = new Set<string>();
   private mouseNDC = new THREE.Vector2();
+  private mouseInArea = false;
   private mouseDown = false;
   private selfX = 0;
   private selfZ = 0;
+  private selfHull = 0;
   private fireQueue = 0; // 松手补炮的剩余生效时间
-  /** 鼠标在地面上的指向点（准星用），触屏模式为 null */
+  private aimPointBuf = { x: 0, z: 0 };
+  /** 鼠标在地面上的指向点（准星用），鼠标不在游戏区域或触屏模式为 null */
   aimPoint: { x: number; z: number } | null = null;
   readonly sticks: VirtualSticks;
 
@@ -28,13 +32,25 @@ export class InputManager {
       if (e.code === 'Space') e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.mouseDown = false;
+      this.mouseInArea = false;
+    });
 
-    window.addEventListener('mousemove', (e) => {
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.mouseInArea = true;
       this.mouseNDC.set(
         (e.clientX / window.innerWidth) * 2 - 1,
         -(e.clientY / window.innerHeight) * 2 + 1
       );
+    });
+    document.documentElement.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') this.mouseInArea = false;
+    });
+    document.documentElement.addEventListener('mouseleave', () => {
+      this.mouseInArea = false;
     });
     window.addEventListener('mousedown', (e) => {
       if (e.button === 0 && !(e.target as HTMLElement).closest('button, input, .ui-block')) {
@@ -51,9 +67,10 @@ export class InputManager {
     this.sticks.setVisible(v);
   }
 
-  setSelf(x: number, z: number) {
+  setSelf(x: number, z: number, hull: number) {
     this.selfX = x;
     this.selfZ = z;
+    this.selfHull = hull;
   }
 
   /** 每帧调用，产出统一输入 */
@@ -77,18 +94,28 @@ export class InputManager {
     if (rs.active && rs.mag > 0.2) {
       // 触屏：摇杆方向即炮口方向（屏幕上方 = 世界 -Z）
       this.aim = Math.atan2(rs.x, -rs.y);
-    } else {
+      this.aimPoint = null;
+    } else if (this.mouseInArea || this.mouseDown) {
       const hit = this.scene.screenToGround(this.mouseNDC.x, this.mouseNDC.y);
-      if (hit) {
+      const inArena = hit !== null && Math.abs(hit.x) <= HALF && Math.abs(hit.z) <= HALF;
+      if (hit && (inArena || this.mouseDown)) {
         this.aim = angleTo(hit.x - this.selfX, hit.z - this.selfZ);
-        // 复用对象，避免每帧分配（screenToGround 返回的是 SceneManager 内部复用对象）
-        if (this.aimPoint) {
-          this.aimPoint.x = hit.x;
-          this.aimPoint.z = hit.z;
+        if (this.mouseInArea && inArena) {
+          this.aimPointBuf.x = hit.x;
+          this.aimPointBuf.z = hit.z;
+          this.aimPoint = this.aimPointBuf;
         } else {
-          this.aimPoint = { x: hit.x, z: hit.z };
+          this.aimPoint = null;
         }
+      } else {
+        // 鼠标在主战场范围外且未按住开火：炮筒朝车身正前方
+        this.aim = this.selfHull;
+        this.aimPoint = null;
       }
+    } else {
+      // 鼠标不在窗口内（或触屏未推右摇杆）：炮筒朝车身正前方
+      this.aim = this.selfHull;
+      this.aimPoint = null;
     }
 
     // ---- 开火 ----

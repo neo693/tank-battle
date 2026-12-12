@@ -329,7 +329,7 @@ function syncViews(rs: RenderState, time: number, dt: number) {
       selfRing.position.set(t.x, 0.16, t.z); // 高于草丛底板，躲草里也能看到自己
       selfRing.scale.setScalar(1 + Math.sin(time * 4) * 0.08); // 呼吸脉动
       (selfRing.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(time * 4) * 0.2;
-      input.setSelf(t.x, t.z);
+      input.setSelf(t.x, t.z, t.hull);
     }
   }
   for (const [id, v] of tankViews) {
@@ -501,11 +501,13 @@ function frame(nowMs: number) {
   let rs: RenderState | null = null;
 
   if (mode === 'local' && engine) {
+    if (!localEnded) {
+      // 直接读游戏状态取自机位置与车体朝向（避免为了一帧渲染分配 RenderState）
+      const meT = engine.gs.tanks.get(engine.selfId);
+      if (meT && meT.alive) input.setSelf(meT.x, meT.z, meT.hull);
+    }
     input.update();
     if (!localEnded) {
-      // 直接读游戏状态取自机位置（避免为了一帧渲染分配 RenderState）
-      const meT = engine.gs.tanks.get(engine.selfId);
-      if (meT && meT.alive) input.setSelf(meT.x, meT.z);
       // 顿帧：击杀后短暂慢镜头
       const simDt = hitstop > 0 ? dt * 0.15 : dt;
       engine.step(simDt, { mx: input.moveX, mz: input.moveZ, aim: input.aim, f: input.firing ? 1 : 0, s: 0 });
