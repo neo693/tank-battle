@@ -60,7 +60,7 @@
 <body>
   <div id="tb-splash">
     <div class="logo">🪖</div>
-    <h1>3D 坦克大战</h1>
+    <h1 id="tb-title">3D 坦克大战</h1>
     <div id="tb-bar-wrap"><div id="tb-bar"></div></div>
     <div id="tb-msg">正在加载资源… <span id="tb-ver" style="opacity:0.5"></span></div>
   </div>
@@ -69,9 +69,34 @@
   <script>
     // 启动屏进度：目标值由 main.ts 各初始化阶段推进，这里做平滑追赶动画
     (function () {
+      var lang = 'zh';
+      try {
+        var q = new URLSearchParams(location.search).get('lang');
+        var saved = localStorage.getItem('capy_lang');
+        if (q === 'en' || q === 'zh') {
+          lang = q;
+          localStorage.setItem('capy_lang', q);
+        } else if (saved === 'en' || saved === 'zh') {
+          lang = saved;
+        } else if (!(navigator.language || '').toLowerCase().startsWith('zh')) {
+          lang = 'en';
+        }
+      } catch (e) {}
+      var isEn = lang === 'en';
+      if (isEn) {
+        document.documentElement.lang = 'en';
+        document.title = '3D Tank Battle';
+        var titleEl = document.getElementById('tb-title');
+        if (titleEl) titleEl.textContent = '3D Tank Battle';
+      }
       var bar = document.getElementById('tb-bar');
       var msg = document.getElementById('tb-msg');
       var splash = document.getElementById('tb-splash');
+      if (isEn && msg) {
+        var ver = document.getElementById('tb-ver');
+        msg.childNodes[0].nodeValue = 'Loading assets… ';
+        if (ver) msg.appendChild(ver);
+      }
       var cur = 0;
       var target = 8;
       function tick() {
@@ -88,7 +113,7 @@
       };
       window.__tbFinish = function () {
         target = 100;
-        msg.textContent = '准备就绪';
+        msg.textContent = isEn ? 'Ready' : '准备就绪';
         var iv = setInterval(function () {
           if (cur >= 99.5) {
             clearInterval(iv);

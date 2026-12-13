@@ -17,6 +17,7 @@ import { Environment } from './render/Environment';
 import { App } from './ui/App';
 import { toggleFullscreen } from './ui/fullscreen';
 import { store, minimapData } from './ui/store';
+import { L } from './ui/i18n';
 import type { RenderState } from './core/types';
 import type { GameEvent, ViewMode } from '../../shared/protocol';
 import { SCORE_LIMIT, GRASS_SIGHT, GRASS_REVEAL } from '../../shared/constants';
@@ -90,7 +91,7 @@ const splash = window as unknown as Splash;
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 async function boot() {
-  splash.__tbProgress?.(25, '初始化渲染器…');
+  splash.__tbProgress?.(25, L('初始化渲染器…', 'Initializing renderer…'));
   await nextFrame();
   scene = new SceneManager(app);
   effects = new Effects(scene.scene);
@@ -99,28 +100,28 @@ async function boot() {
   input = new InputManager(scene, isTouch);
   input.onPointerLockChange = (locked) => store.set({ pointerLocked: locked });
 
-  splash.__tbProgress?.(55, '生成战场环境…');
+  splash.__tbProgress?.(55, L('生成战场环境…', 'Building battlefield…'));
   await nextFrame();
   environment = new Environment(scene.scene);
   selfRing = makeSelfRing(scene.scene);
   aimRing = makeAimRing(scene.scene);
 
-  splash.__tbProgress?.(75, '构建界面…');
+  splash.__tbProgress?.(75, L('构建界面…', 'Loading UI…'));
   await nextFrame();
   createRoot(document.getElementById('ui')!).render(createElement(App));
 
-  splash.__tbProgress?.(90, '预热着色器…');
+  splash.__tbProgress?.(90, L('预热着色器…', 'Warming up shaders…'));
   await nextFrame();
   scene.render(); // 首帧预编译着色器，避免开局第一刀卡顿
 
-  splash.__tbProgress?.(100, '准备就绪');
+  splash.__tbProgress?.(100, L('准备就绪', 'Ready'));
   splash.__tbFinish?.();
   requestAnimationFrame(frame);
 
   // 邀请链接自动解析：/?room=XXXX
   const code = new URLSearchParams(location.search).get('room');
   if (code) {
-    store.setName(store.get().name || '玩家');
+    store.setName(store.get().name || L('玩家', 'Player'));
     store.joinByCode(code.toUpperCase());
   }
 }
@@ -179,7 +180,7 @@ function startOnline(roomId: string) {
   clearViews();
   input.setTouchMode(false);
   input.setTpsActive(false);
-  const name = localStorage.getItem('tb-name') ?? '玩家';
+  const name = localStorage.getItem('tb-name') ?? L('玩家', 'Player');
   net.connect(roomId, name);
   net.onStatus = (text) => store.set({ status: text });
   net.onRoom = (msg) => {
@@ -254,7 +255,12 @@ function handleEvents(events: GameEvent[]) {
       const killer = tankAt(ev[2]);
       if (v) effects.explosion(v.x, v.z);
       if (killer && v && killer.id !== v.id) {
-        store.addKill(`${killer.name} 击毁${v.isSelf ? '了你' : `了 ${v.name}`}`);
+        store.addKill(
+          L(
+            `${killer.name} 击毁${v.isSelf ? '了你' : `了 ${v.name}`}`,
+            `${killer.name} destroyed ${v.isSelf ? 'you' : v.name}`,
+          ),
+        );
       }
       if (v?.isSelf) scene.punch(3);
       hitstop = 0.14; // 击杀顿帧：短暂慢镜头
@@ -269,12 +275,12 @@ function handleEvents(events: GameEvent[]) {
       sound.pickup();
       if (ev[3] === store.get().selfId) {
         const labels: Record<number, string> = {
-          1: '🔧 维修包 HP +50',
-          2: '🛡️ 护盾 5 秒',
-          3: '⚡ 加速 6 秒',
-          4: '🔥 连射 6 秒',
+          1: L('🔧 维修包 HP +50', '🔧 Repair Kit HP +50'),
+          2: L('🛡️ 护盾 5 秒', '🛡️ Shield 5s'),
+          3: L('⚡ 加速 6 秒', '⚡ Speed Boost 6s'),
+          4: L('🔥 连射 6 秒', '🔥 Rapid Fire 6s'),
         };
-        const msg = { text: labels[ev[2]] ?? '道具', t: Date.now() };
+        const msg = { text: labels[ev[2]] ?? L('道具', 'Power-up'), t: Date.now() };
         store.set({ pickupMsg: msg });
         window.setTimeout(() => {
           if (store.get().pickupMsg?.t === msg.t) store.set({ pickupMsg: null });
@@ -450,9 +456,9 @@ function updateOrientationHint() {
       landscapeHint.innerHTML = `
         <div class="w-[min(340px,88vw)] rounded-3xl border border-white/10 bg-slate-900/90 p-8 text-center shadow-2xl shadow-black/60">
           <div class="mb-4 animate-bounce text-6xl">📱</div>
-          <h2 class="mb-2 text-2xl font-black text-white">建议横屏游玩</h2>
-          <p class="mb-6 text-sm leading-relaxed text-slate-300">把手机旋转 90°，获得完整战场视野和左右双摇杆操作</p>
-          <button id="tb-portrait-continue" class="w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-slate-200 transition-colors active:bg-white/15">继续竖屏游玩</button>
+          <h2 class="mb-2 text-2xl font-black text-white">${L('建议横屏游玩', 'Landscape Recommended')}</h2>
+          <p class="mb-6 text-sm leading-relaxed text-slate-300">${L('把手机旋转 90°，获得完整战场视野和左右双摇杆操作', 'Rotate your phone 90° for full battlefield view and dual-stick controls.')}</p>
+          <button id="tb-portrait-continue" class="w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-slate-200 transition-colors active:bg-white/15">${L('继续竖屏游玩', 'Continue in Portrait')}</button>
         </div>`;
       landscapeHint.querySelector('#tb-portrait-continue')!.addEventListener('click', () => {
         hintDismissed = true;
@@ -484,8 +490,8 @@ function showTouchHint() {
   el.className =
     'fixed top-[20%] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-2xl border border-white/10 bg-slate-950/75 px-5 py-3 text-slate-100 backdrop-blur-md transition-opacity duration-500';
   el.innerHTML =
-    '<div class="text-center text-sm font-semibold">🕹️ 左半屏拖动移动 · 右半屏拖动瞄准</div>' +
-    '<div class="mt-1 text-center text-xs text-slate-300">推到底连射，或推一部分松手发射单炮</div>';
+    `<div class="text-center text-sm font-semibold">${L('🕹️ 左半屏拖动移动 · 右半屏拖动瞄准', '🕹️ Drag left to move · Drag right to aim')}</div>` +
+    `<div class="mt-1 text-center text-xs text-slate-300">${L('推到底连射，或推一部分松手发射单炮', 'Push to the edge for rapid fire, or release for a single shot')}</div>`;
   document.body.appendChild(el);
   touchHintEl = el;
   touchHintTimer = window.setTimeout(() => {

@@ -1,5 +1,6 @@
 // 应用状态中心：游戏层（main.ts）写入，React UI 订阅渲染
 import type { LobbyMsg, LobbyRoomInfo, RoomPhase, PlayerInfo, RoomCfg, DiffKey, ViewMode } from '../../../shared/protocol';
+import { L } from './i18n';
 
 export type Screen = 'menu' | 'waiting' | 'game';
 
@@ -170,17 +171,17 @@ class Store {
       }
       if (msg.t === 'err') this.set({ status: msg.msg });
     };
-    ws.onerror = () => this.set({ status: '⚠️ 大厅连接失败' });
+    ws.onerror = () => this.set({ status: L('⚠️ 大厅连接失败', '⚠️ Failed to connect to lobby') });
   }
 
   createRoom() {
     this.startLobby();
     const doCreate = () => {
       this.pendingCreate = 'ffa';
-      this.set({ status: '正在创建房间…' });
+      this.set({ status: L('正在创建房间…', 'Creating room…') });
       // 若页面接入了 Turnstile 部件，将 token 一并上行供服务端校验
       const cf = (window as unknown as { turnstileToken?: string }).turnstileToken;
-      this.lobbyWs!.send(JSON.stringify({ t: 'create', name: this.state.name || '玩家', mode: 'ffa', cf }));
+      this.lobbyWs!.send(JSON.stringify({ t: 'create', name: this.state.name || L('玩家', 'Player'), mode: 'ffa', cf }));
     };
     if (this.lobbyWs?.readyState === 1) doCreate();
     else this.connectLobby(doCreate);
@@ -188,7 +189,7 @@ class Store {
 
   private join(roomId: string) {
     history.replaceState(null, '', '/');
-    this.set({ screen: 'waiting', roomId, status: '连接中…', players: [], owner: '' });
+    this.set({ screen: 'waiting', roomId, status: L('连接中…', 'Connecting…'), players: [], owner: '' });
     this.actions.joinRoom(roomId);
   }
 

@@ -6,6 +6,7 @@ import type {
   TankSnap, BulletSnap, PickupSnap, Input,
 } from '../../../shared/protocol';
 import type { RenderState } from '../core/types';
+import { L } from '../ui/i18n';
 
 interface SnapFrame {
   rt: number; // 到达时间（秒，performance.now 基准）
@@ -49,7 +50,7 @@ export class NetClient {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const saved = sessionStorage.getItem('tb-token-' + this.roomId);
     const url = `${proto}//${location.host}/ws/room/${this.roomId}`;
-    this.onStatus?.('连接中…');
+    this.onStatus?.(L('连接中…', 'Connecting…'));
     const ws = new WebSocket(url);
     this.ws = ws;
     ws.onopen = () => {
@@ -61,7 +62,7 @@ export class NetClient {
     ws.onclose = () => {
       this.connected = false;
       if (!this.closedByUser) {
-        this.onStatus?.('连接断开，3 秒后重连…');
+        this.onStatus?.(L('连接断开，3 秒后重连…', 'Disconnected, reconnecting in 3s…'));
         this.reconnectTimer = setTimeout(() => this.connect(this.roomId, this.lastName), 3000);
       }
     };
